@@ -1,0 +1,40 @@
+{
+  "schema": "xian.contract_bundle.v1",
+  "schema_version": 1,
+  "name": "xian-dao",
+  "display_name": "Xian DAO",
+  "version": "0.1.0",
+  "description": "Treasuries governed by votes: a shared ledger of voting power and a factory that creates DAOs.",
+  "source": {
+    "repo": "https://github.com/xian-technology/xian-dao",
+    "snapshot_policy": "Contracts are owned by xian-dao."
+  },
+  "contracts": [
+    {
+      "name": "con_dao_power",
+      "role": "voting_power",
+      "path": "contracts/con_dao_power.py",
+      "sha256": "309864d58e8c271e4a736e1d33fb1a55e44c5e967a69bea4807490cd5f789706",
+      "deploy_order": 10,
+      "default_chi": 30000
+    },
+    {
+      "name": "con_dao_factory",
+      "role": "factory",
+      "path": "contracts/con_dao_factory.py",
+      "sha256": "16e9d4a707715d41b2ea155dad409772048ae2ca02a4774b3d119afefb1b09a6",
+      "deploy_order": 20,
+      "default_chi": 60000
+    }
+  ],
+  "recipes": [
+    {
+      "name": "dao",
+      "description": "Everything needed to create DAOs. The chain must run the time_checkpoints service.",
+      "contracts": [
+        "con_dao_power",
+        "con_dao_factory"
+      ]
+    }
+  ]
+}

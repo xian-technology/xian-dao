@@ -74,7 +74,6 @@ DAO_SOURCE = (
     '    return isinstance(value, (int, decimal)) and (not isinstance(value, bool))\n'
     '\n'
     'def require_text(value, label: str, longest: int, required: bool=False):\n'
-    "    assert isinstance(value, str), label + ' must be text.'\n"
     "    assert len(value) <= longest, label + ' is too long.'\n"
     "    assert value.strip() or not required, label + ' is required.'\n"
     '\n'

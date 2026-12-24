@@ -189,6 +189,15 @@ def test_an_account_shows_its_pending_withdrawal(chain):
     assert str(waiting["available_at"]) == "2027-01-01 01:00:02"
 
 
+@pytest.mark.parametrize("seconds", [0, 2592000])
+def test_the_unlock_period_reaches_its_limits(chain, seconds):
+    from conftest import CONTRACTS
+
+    chain.deploy(
+        "con_other", (CONTRACTS / "con_dao_power.py").read_text(), unlock_period_seconds=seconds
+    )
+
+
 @pytest.mark.parametrize("seconds", [-1, 2592001])
 def test_the_unlock_period_has_limits(chain, seconds):
     from conftest import CONTRACTS
@@ -197,3 +206,35 @@ def test_the_unlock_period_has_limits(chain, seconds):
         chain.deploy(
             "con_other", (CONTRACTS / "con_dao_power.py").read_text(), unlock_period_seconds=seconds
         )
+
+
+def test_pages_of_members_have_limits(chain):
+    lock(chain, ALICE, 1)
+    assert len(chain.call("con_dao_power", "list_members", book=BOOK, limit=100)["items"]) == 1
+    for offset, limit in ((-1, 1), (0, 0), (0, 101)):
+        with pytest.raises(AssertionError, match="Invalid page"):
+            chain.call("con_dao_power", "list_members", book=BOOK, offset=offset, limit=limit)
+
+
+def test_every_change_of_power_is_an_event(chain):
+    def events(function, signer=ALICE, **arguments):
+        return chain.events("con_dao_power", function, signer, **arguments)
+
+    about = {"token": "con_token", "account": ALICE}
+    chain.call("con_token", "approve", amount=40, to="con_dao_power")
+    assert events("lock", token="con_token", amount=40) == [("Locked", {**about, "amount": 40})]
+    assert events("delegate", book=BOOK, to=BOB) == [
+        ("Delegated", {"book": BOOK, "account": ALICE, "to": BOB})
+    ]
+    unlock = {"token": "con_token", "amount": 15}
+    assert events("unlock", **unlock) == [("UnlockStarted", {**about, "amount": 15})]
+    assert events("cancel_unlock", token="con_token") == [
+        ("UnlockCancelled", {**about, "amount": 15})
+    ]
+    events("unlock", **unlock)
+    chain.wait()
+    chain.wait(UNLOCK_SECONDS)
+    assert events("withdraw", token="con_token") == [("Withdrawn", {**about, "amount": 15})]
+    assert events("set_seats", "con_club", account=BOB, seats=2) == [
+        ("SeatsChanged", {"dao": "con_club", "account": BOB, "seats": 2})
+    ]

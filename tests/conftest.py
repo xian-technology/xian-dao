@@ -73,6 +73,16 @@ class Chain:
         proxy = self.client.get_contract_proxy(contract)
         return getattr(proxy, function)(signer=signer, environment=self.environment, **kwargs)
 
+    def events(self, contract, function, signer=ALICE, /, **kwargs):
+        """What wallets and indexers are told: each event with its indexed and other fields."""
+        output = self.call(contract, function, signer, return_full_output=True, **kwargs)
+        assert output["status_code"] == 0, output["result"]
+        return [
+            (each["event"], {**each["data_indexed"], **each["data"]})
+            for each in output["events"]
+            if each["contract"].startswith("con_") and each["contract"] != "con_token"
+        ]
+
 
 TOKEN = """
 balances = Hash(default_value=0)

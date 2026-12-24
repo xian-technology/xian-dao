@@ -106,7 +106,6 @@ def is_number(value):
 
 
 def require_text(value, label: str, longest: int, required: bool = False):
-    assert isinstance(value, str), label + " must be text."
     assert len(value) <= longest, label + " is too long."
     assert value.strip() or not required, label + " is required."
 

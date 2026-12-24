@@ -1,6 +1,17 @@
 import pytest
 from conftest import (
-    ALICE, BOB, CAROL, DAVE, DAY, HOUR, MALLORY, RULES, SEAT_RULES, Dao, lock, payment,
+    ALICE,
+    BOB,
+    CAROL,
+    DAVE,
+    DAY,
+    HOUR,
+    MALLORY,
+    RULES,
+    SEAT_RULES,
+    Dao,
+    lock,
+    payment,
 )
 
 
@@ -135,6 +146,17 @@ def test_a_higher_approval_is_met_exactly(chain):
     assert strict.status(number) == "defeated"
 
 
+def test_approval_counts_from_exactly_its_percentage(chain):
+    for account, amount in ((ALICE, 75), (BOB, 25)):
+        lock(chain, account, amount)
+    rules = {**RULES, "approval_percent": 75, "quorum_votes": 1}
+    dao = Dao(chain, token="con_token", settings=rules)
+    number = dao.propose()
+    dao.vote(number, for_=[ALICE], against=[BOB])
+    chain.wait(3 * DAY)
+    assert dao.status(number) == "approved"
+
+
 def test_the_fixed_minimum_protects_a_young_dao(chain):
     dao = Dao(chain, token="con_token", settings=RULES)
     lock(chain, MALLORY_WITH_TOKENS := DAVE, 10)
@@ -210,6 +232,14 @@ def test_proposing_needs_enough_power(chain, token_dao):
     assert token_dao.propose(signer=DAVE) == 1
 
 
+def test_without_a_minimum_a_proposal_still_takes_a_vote(chain):
+    lock(chain, ALICE, 1)
+    dao = Dao(chain, token="con_token", settings={**RULES, "proposal_votes": 0})
+    assert dao.propose(signer=ALICE) == 1
+    with pytest.raises(AssertionError, match="more voting power"):
+        dao.propose(signer=MALLORY)
+
+
 def test_an_account_has_five_open_proposals_at_most(chain, token_dao):
     first = token_dao.propose()
     for _ in range(4):
@@ -267,6 +297,25 @@ def test_a_late_turn_extends_the_vote_once_it_changes_the_result(chain, token_da
     assert token_dao.status(number) == "defeated"
 
 
+def test_an_unchanged_end_is_no_event(chain, token_dao):
+    lock(chain, DAVE, 200)
+    chain.wait()
+    number = token_dao.propose()
+    token_dao.vote(number, for_=[BOB])
+    chain.wait(3 * DAY - HOUR)
+    turns = [
+        [
+            name
+            for name, _ in chain.events(
+                token_dao.name, "vote", account, proposal_id=number, choice=choice
+            )
+        ]
+        for account, choice in ((ALICE, "against"), (DAVE, "for"))
+    ]
+    assert turns[0] == ["Voted", "VotingEndChanged"]
+    assert turns[1] == ["Voted"]
+
+
 def test_extensions_end_at_twice_the_voting_period(chain):
     accounts = (ALICE, BOB, CAROL, DAVE)
     for account, amount in zip(accounts, (100, 200, 400, 800), strict=True):
@@ -292,8 +341,12 @@ def test_a_certain_result_closes_early_only_if_the_rules_say_so(chain, token_dao
     number = seat_dao.propose()
     seat_dao.vote(number, for_=[ALICE, BOB])
     assert seat_dao.status(number) == "active"
-    quick = Dao(chain, "con_quick", seats={ALICE: 1, BOB: 1, CAROL: 1},
-                settings={**SEAT_RULES, "early_close": True})
+    quick = Dao(
+        chain,
+        "con_quick",
+        seats={ALICE: 1, BOB: 1, CAROL: 1},
+        settings={**SEAT_RULES, "early_close": True},
+    )
     number = quick.propose(payment(1, DAVE))
     quick.vote(number, for_=[ALICE])
     assert quick.status(number) == "active"
@@ -301,6 +354,30 @@ def test_a_certain_result_closes_early_only_if_the_rules_say_so(chain, token_dao
     assert quick.status(number) == "queued"
     with pytest.raises(AssertionError, match="Voting is over"):
         quick.vote(number, against=[CAROL])
+
+
+def test_abstentions_leave_fewer_votes_to_fear(chain):
+    members = {ALICE: 2, BOB: 1, CAROL: 2}
+    dao = Dao(chain, seats=members, settings={**SEAT_RULES, "early_close": True})
+    number = dao.propose()
+    dao.vote(number, for_=[ALICE])  # Carol could still tie.
+    assert dao.status(number) == "active"
+    dao.vote(number, abstain=[BOB])
+    assert dao.status(number) == "active"
+    number = dao.propose()
+    dao.vote(number, for_=[ALICE], abstain=[CAROL])  # Only one vote is left.
+    assert dao.status(number) == "approved"
+
+
+def test_a_missing_proposal_is_said_so(token_dao):
+    for function, extra in (
+        ("get_proposal", {}),
+        ("vote", {"choice": "for"}),
+        ("execute", {}),
+        ("cancel", {}),
+    ):
+        with pytest.raises(AssertionError, match="There is no such proposal"):
+            token_dao.call(function, proposal_id=9, **extra)
 
 
 # Cancelling
@@ -337,6 +414,21 @@ def test_the_guardian_can_stop_a_payment_but_not_its_replacement(chain):
         dao.call("cancel", DAVE, proposal_id=replace)
     dao.call("execute", proposal_id=replace)
     assert dao.call("get_dao")["guardian"] == BOB
+
+
+def test_the_guardian_can_stop_a_replacement_that_does_more(chain):
+    lock(chain, ALICE, 300)
+    dao = Dao(chain, token="con_token", settings=RULES, guardian=DAVE)
+    other = Dao(chain, "con_other", token="con_token", settings=RULES)
+    replace = dao.own("change_guardian", account=BOB)
+    for calls in (
+        [replace, payment(1, MALLORY)],
+        [dao.own("change_profile", name="Mine")],
+        [other.own("change_guardian", account=BOB)],
+    ):
+        number = dao.propose(*calls)
+        dao.call("cancel", DAVE, proposal_id=number)
+        assert dao.status(number) == "cancelled"
 
 
 # The DAO changes itself
@@ -379,6 +471,7 @@ def test_a_dao_cannot_ask_for_more_votes_than_exist(chain, token_dao):
         ({"voting_seconds": 299}, "Voting period is outside"),
         ({"voting_seconds": 30 * DAY + 1}, "Voting period is outside"),
         ({"voting_seconds": True}, "whole seconds"),
+        ({"voting_seconds": "300"}, "whole seconds"),
         ({"delay_seconds": -1}, "Execution delay is outside"),
         ({"quorum_percent": 101}, "Quorum is outside"),
         ({"approval_percent": 49}, "Approval is outside"),
@@ -395,11 +488,40 @@ def test_rules_have_limits(chain, change, message):
         Dao(chain, token="con_token", settings={**RULES, **change})
 
 
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"voting_seconds": 300, "delay_seconds": 0, "quorum_percent": 0, "proposal_votes": 0},
+        {
+            "voting_seconds": 30 * DAY,
+            "delay_seconds": 30 * DAY,
+            "quorum_percent": 100,
+            "approval_percent": 100,
+        },
+    ],
+)
+def test_rules_reach_their_limits(chain, change):
+    dao = Dao(chain, token="con_token", settings={**RULES, **change})
+    assert dao.call("get_dao")["rules"] == {**RULES, **change}
+
+
+def test_a_dao_can_ask_for_every_vote_there_is(token_dao):
+    everything = {"quorum_votes": 600, "proposal_votes": 600}
+    token_dao.pass_and_execute(token_dao.own("change_rules", settings=everything))
+    assert token_dao.call("get_dao")["rules"]["quorum_votes"] == 600
+
+
 def test_every_rule_must_be_given(chain):
     rules = {**RULES, "owner": 1}
     del rules["early_close"]
     with pytest.raises(AssertionError, match="Missing rule: early_close"):
         Dao(chain, token="con_token", settings=rules)
+
+
+def test_a_guardian_is_somebody_or_nobody(chain):
+    for account in ("", "a" * 65):
+        with pytest.raises(AssertionError, match="Guardian must be"):
+            Dao(chain, token="con_token", settings=RULES, guardian=account)
 
 
 # Seats
@@ -452,7 +574,10 @@ def test_pages_of_proposals_and_ballots(chain, token_dao):
     assert ballots["count"] == 2
     first = ballots["items"][0]
     assert (first["voter"], first["choice"], first["power"], first["reason"]) == (
-        BOB, "against", 200, "Too early",
+        BOB,
+        "against",
+        200,
+        "Too early",
     )
     assert len(token_dao.call("list_ballots", proposal_id=1, offset=1, limit=1)["items"]) == 1
     seen = token_dao.call("get_voter", proposal_id=1, account=CAROL)
@@ -462,3 +587,69 @@ def test_pages_of_proposals_and_ballots(chain, token_dao):
         for offset, limit in ((-1, 1), (0, 0), (0, 51)):
             with pytest.raises(AssertionError, match="Invalid page"):
                 token_dao.call(function, offset=offset, limit=limit, **extra)
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"name": " "}, "Name is required"),
+        ({"name": "x" * 61}, "Name is too long"),
+        ({"name": "Club", "purpose": "x" * 501}, "Purpose is too long"),
+        ({"name": "Club", "link": "x" * 201}, "Link is too long"),
+    ],
+)
+def test_the_profile_has_limits(token_dao, change, message):
+    with pytest.raises(AssertionError, match=message):
+        token_dao.pass_and_execute(token_dao.own("change_profile", **change))
+
+
+def test_the_longest_profile_fits(token_dao):
+    longest = {"name": "x" * 60, "purpose": "x" * 500, "link": "x" * 200}
+    token_dao.pass_and_execute(token_dao.own("change_profile", **longest))
+    assert token_dao.call("get_dao")["purpose"] == "x" * 500
+
+
+# Events
+
+
+def test_every_step_of_a_proposal_is_an_event(chain):
+    lock(chain, ALICE, 300)
+    dao = Dao(chain, token="con_token", settings={**RULES, "early_close": True}, guardian=DAVE)
+    changes = [
+        dao.own("change_rules", settings={"delay_seconds": 0}),
+        dao.own("change_guardian"),
+        dao.own("change_profile", name="Society"),
+    ]
+    assert chain.events(dao.name, "propose", title="Renew", calls=changes) == [
+        ("Proposed", {"proposal_id": 1, "proposer": ALICE, "title": "Renew"})
+    ]
+    chain.wait()
+    voted, ended = chain.events(dao.name, "vote", proposal_id=1, choice="for", reason="Yes")
+    assert voted == (
+        "Voted",
+        {"proposal_id": 1, "voter": ALICE, "choice": "for", "power": 300, "reason": "Yes"},
+    )
+    assert ended == (
+        "VotingEndChanged",
+        {"proposal_id": 1, "ends_at": str(chain.environment["now"]), "cause": "decided"},
+    )
+    chain.wait(DAY)
+    rules, guardian, profile, executed = chain.events(dao.name, "execute", BOB, proposal_id=1)
+    assert rules[0] == "RulesChanged" and "'delay_seconds': 0" in rules[1]["rules"]
+    assert guardian == ("GuardianChanged", {"guardian": ""})
+    assert profile == ("ProfileChanged", {"name": "Society"})
+    assert executed == ("Executed", {"proposal_id": 1, "by": BOB})
+
+    dao.propose(dao.own("change_guardian", account=CAROL))
+    assert chain.events(dao.name, "cancel", proposal_id=2) == [
+        ("Cancelled", {"proposal_id": 2, "by": ALICE})
+    ]
+
+
+def test_the_name_of_a_new_guardian_is_in_its_event(chain, token_dao):
+    number = token_dao.propose(token_dao.own("change_guardian", account=CAROL))
+    token_dao.vote(number, for_=[ALICE])
+    chain.wait(3 * DAY)
+    chain.wait(DAY)
+    first, _ = chain.events(token_dao.name, "execute", proposal_id=number)
+    assert first == ("GuardianChanged", {"guardian": CAROL})
