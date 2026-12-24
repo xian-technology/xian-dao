@@ -1,0 +1,199 @@
+import pytest
+from conftest import ALICE, BOB, CAROL, HOUR, MALLORY, UNLOCK_SECONDS, lock
+
+BOOK = "lock-con_token"
+
+
+def power(chain, account, book=BOOK):
+    return chain.call("con_dao_power", "get_account", book=book, account=account)["power"]
+
+
+def past(chain, account, height):
+    return chain.call("con_dao_power", "past_power", book=BOOK, account=account, height=height)
+
+
+def balance(chain, account):
+    return chain.call("con_token", "balance_of", address=account)
+
+
+def test_locked_tokens_are_voting_power(chain):
+    lock(chain, ALICE, 40)
+    lock(chain, BOB, 60)
+    assert power(chain, ALICE) == 40
+    assert balance(chain, ALICE) == 960
+    assert balance(chain, "con_dao_power") == 100
+    assert chain.call("con_dao_power", "total_power", book=BOOK) == 100
+
+
+@pytest.mark.parametrize("amount", [0, -5])
+def test_amounts_must_be_positive(chain, amount):
+    for function in ("lock", "unlock"):
+        with pytest.raises(AssertionError, match="must be positive"):
+            chain.call("con_dao_power", function, token="con_token", amount=amount)
+
+
+def test_history_answers_for_every_past_block(chain):
+    expected = {}
+    for amount in (10, 5, 7, 1, 9, 3):
+        lock(chain, ALICE, amount)
+        expected[chain.height] = power(chain, ALICE)
+        chain.wait()
+        expected[chain.height] = power(chain, ALICE)
+        chain.wait()
+    assert past(chain, ALICE, 0) == 0
+    for height, value in expected.items():
+        assert past(chain, ALICE, height) == value
+
+
+def test_only_the_last_value_of_a_block_counts(chain):
+    lock(chain, ALICE, 10)
+    chain.call("con_dao_power", "unlock", token="con_token", amount=4)
+    lock(chain, ALICE, 1)
+    height = chain.height
+    chain.wait()
+    assert past(chain, ALICE, height) == 7
+
+
+def test_power_of_the_current_block_is_not_final(chain):
+    for function, extra in (("past_power", {"account": ALICE}), ("past_total", {})):
+        with pytest.raises(AssertionError, match="past blocks"):
+            chain.call("con_dao_power", function, book=BOOK, height=chain.height, **extra)
+
+
+def test_unlocking_takes_power_now_and_pays_after_the_wait(chain):
+    lock(chain, ALICE, 40)
+    chain.wait()
+    chain.call("con_dao_power", "unlock", token="con_token", amount=15)
+    assert power(chain, ALICE) == 25
+    with pytest.raises(AssertionError, match="unlock period"):
+        chain.call("con_dao_power", "withdraw", token="con_token")
+    chain.wait(30 * HOUR)  # The clock starts only here: the chain may have been idle.
+    chain.wait(UNLOCK_SECONDS - 1)
+    with pytest.raises(AssertionError, match="unlock period"):
+        chain.call("con_dao_power", "withdraw", token="con_token")
+    chain.wait(1)
+    chain.call("con_dao_power", "withdraw", token="con_token")
+    assert balance(chain, ALICE) == 975
+    with pytest.raises(AssertionError, match="Nothing is being unlocked"):
+        chain.call("con_dao_power", "withdraw", token="con_token")
+
+
+def test_a_second_unlock_joins_the_first_and_restarts_the_wait(chain):
+    lock(chain, ALICE, 40)
+    chain.call("con_dao_power", "unlock", token="con_token", amount=10)
+    chain.wait(UNLOCK_SECONDS)
+    chain.call("con_dao_power", "unlock", token="con_token", amount=5)
+    chain.wait()
+    with pytest.raises(AssertionError, match="unlock period"):
+        chain.call("con_dao_power", "withdraw", token="con_token")
+    chain.wait(UNLOCK_SECONDS)
+    chain.call("con_dao_power", "withdraw", token="con_token")
+    assert balance(chain, ALICE) == 975
+
+
+def test_an_unlock_can_be_cancelled(chain):
+    lock(chain, ALICE, 40)
+    chain.call("con_dao_power", "unlock", token="con_token", amount=40)
+    chain.call("con_dao_power", "cancel_unlock", token="con_token")
+    assert power(chain, ALICE) == 40
+    for function in ("withdraw", "cancel_unlock"):
+        with pytest.raises(AssertionError, match="Nothing is being unlocked"):
+            chain.call("con_dao_power", function, token="con_token")
+
+
+def test_nobody_can_unlock_more_than_they_locked(chain):
+    lock(chain, ALICE, 40)
+    lock(chain, BOB, 40)
+    with pytest.raises(AssertionError, match="less than this locked"):
+        chain.call("con_dao_power", "unlock", token="con_token", amount=41)
+
+
+def test_a_token_that_takes_a_fee_is_refused(chain):
+    source = """
+balances = Hash(default_value=0)
+
+@export
+def balance_of(address: str):
+    return balances[address]
+
+@export
+def transfer_from(amount: decimal, to: str, main_account: str):
+    balances[to] += amount - 1
+"""
+    chain.deploy("con_fee_token", source)
+    with pytest.raises(AssertionError, match="did not arrive"):
+        chain.call("con_dao_power", "lock", token="con_fee_token", amount=10)
+
+
+def test_delegated_power_follows_later_locks_and_comes_back(chain):
+    lock(chain, ALICE, 40)
+    lock(chain, BOB, 5)
+    chain.call("con_dao_power", "delegate", book=BOOK, to=BOB)
+    assert (power(chain, ALICE), power(chain, BOB)) == (0, 45)
+    lock(chain, ALICE, 10)
+    assert power(chain, BOB) == 55
+    # Bob cannot pass on what others gave him.
+    chain.call("con_dao_power", "delegate", BOB, book=BOOK, to=CAROL)
+    assert (power(chain, BOB), power(chain, CAROL)) == (50, 5)
+    chain.call("con_dao_power", "delegate", book=BOOK, to=ALICE)
+    assert (power(chain, ALICE), power(chain, BOB)) == (50, 0)
+    assert chain.call("con_dao_power", "total_power", book=BOOK) == 55
+
+
+def test_delegation_needs_power_a_new_target_and_a_valid_name(chain):
+    with pytest.raises(AssertionError, match="no voting power"):
+        chain.call("con_dao_power", "delegate", book=BOOK, to=BOB)
+    lock(chain, ALICE, 40)
+    with pytest.raises(AssertionError, match="already votes for you"):
+        chain.call("con_dao_power", "delegate", book=BOOK, to=ALICE)
+    for name in ("", "a:b", "A" * 64, "a" * 65):
+        with pytest.raises(AssertionError, match="lowercase address"):
+            chain.call("con_dao_power", "delegate", book=BOOK, to=name)
+
+
+def test_seats_belong_to_the_calling_contract_only(chain):
+    chain.call("con_dao_power", "set_seats", MALLORY, account=MALLORY, seats=1000)
+    assert chain.call("con_dao_power", "total_power", book=BOOK) == 0
+    assert power(chain, MALLORY, f"seat-{MALLORY}") == 1000
+
+
+def test_seats_must_change_and_one_must_remain(chain):
+    for seats, message in ((0, "already has"), (-1, "cannot be negative")):
+        with pytest.raises(AssertionError, match=message):
+            chain.call("con_dao_power", "set_seats", account=BOB, seats=seats)
+    chain.call("con_dao_power", "set_seats", account=BOB, seats=2)
+    with pytest.raises(AssertionError, match="At least one seat"):
+        chain.call("con_dao_power", "set_seats", account=BOB, seats=0)
+
+
+def test_members_are_listed_once_in_pages(chain):
+    for account in (ALICE, BOB, ALICE, CAROL):
+        lock(chain, account, 5)
+    page = chain.call("con_dao_power", "list_members", book=BOOK, offset=1, limit=1)
+    assert (page["count"], page["total"]) == (3, 20)
+    assert page["items"] == [{"account": BOB, "units": 5, "power": 5, "delegate": BOB}]
+    rest = chain.call("con_dao_power", "list_members", book=BOOK, offset=2)
+    assert [item["account"] for item in rest["items"]] == [CAROL]
+    for offset, limit in ((-1, 5), (0, 0), (0, 101)):
+        with pytest.raises(AssertionError, match="Invalid page"):
+            chain.call("con_dao_power", "list_members", book=BOOK, offset=offset, limit=limit)
+
+
+def test_an_account_shows_its_pending_withdrawal(chain):
+    lock(chain, ALICE, 40)
+    chain.call("con_dao_power", "unlock", token="con_token", amount=15)
+    waiting = chain.call("con_dao_power", "get_account", book=BOOK, account=ALICE)["withdrawal"]
+    assert waiting == {"amount": 15, "available_at": None}
+    chain.wait()
+    waiting = chain.call("con_dao_power", "get_account", book=BOOK, account=ALICE)["withdrawal"]
+    assert str(waiting["available_at"]) == "2027-01-01 01:00:02"
+
+
+@pytest.mark.parametrize("seconds", [-1, 2592001])
+def test_the_unlock_period_has_limits(chain, seconds):
+    from conftest import CONTRACTS
+
+    with pytest.raises(AssertionError, match="0 to 30 days"):
+        chain.deploy(
+            "con_other", (CONTRACTS / "con_dao_power.py").read_text(), unlock_period_seconds=seconds
+        )
