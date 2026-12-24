@@ -17,6 +17,10 @@ and the hashes in `contract-bundle.json`. The tests fail when they are out of da
 
 The chain has to run the `time_checkpoints` system contract.
 
+`xian-configs` deploys `con_dao_power` and `con_dao_factory` in the genesis block and
+pins their hashes. After a change here, run `python3 scripts/sync-product-contracts.py`
+in `../xian-configs`.
+
 ## The Rules of a DAO
 
 | Rule | Allowed | Meaning |

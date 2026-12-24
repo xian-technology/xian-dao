@@ -28,7 +28,8 @@ uv sync --group dev
 uv run pytest -q
 ```
 
-Install them on a chain:
+Networks started from `xian-configs` have both shared contracts in their genesis block.
+Install them on a chain that lacks them:
 
 ```bash
 export XIAN_WALLET_PRIVATE_KEY=...   # pays for it, and gets no rights over the contracts
