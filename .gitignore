@@ -3,6 +3,9 @@ dist
 dist-ssr
 .vite
 
+# Local settings, such as the node to use
+.env.local
+
 # Local Claude preview config (not part of the source)
 .claude
 

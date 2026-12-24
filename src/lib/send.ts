@@ -1,0 +1,44 @@
+/** Sending a transaction through the wallet, and saying plainly how it ended. */
+
+import { assertSendCallSucceeded, ConnectionClosedError, sendCall } from "@xian-tech/web-kit";
+
+import { getClient } from "./chain";
+import type { Action } from "./types";
+
+/**
+ * Chi added to the simulated cost. The first call in a block that asks for the
+ * block's time writes it down, and costs more than a simulation that ran after
+ * another such call. A vote can also end or extend the voting period, which a
+ * simulation a moment earlier does not show.
+ */
+export const CHI_MARGIN = 100;
+
+export async function send(account: string, call: Action): Promise<void> {
+  const client = getClient();
+  const nonce = await client.getNonce(account);
+  const { estimated, simulation } = await client.estimateChi({ sender: account, ...call, nonce });
+  if (simulation.status) throw new Error(String(simulation.result));
+  assertSendCallSucceeded(
+    await sendCall({
+      ...call,
+      expectedSender: account,
+      chainId: await client.getChainId(),
+      chiSupplied: estimated + CHI_MARGIN
+    })
+  );
+}
+
+const PLAIN: [RegExp, string][] = [
+  [/user rejected|declined/i, "You declined the request in your wallet."],
+  [/wallet is locked/i, "Your wallet is locked. Open it, unlock it and try again."],
+  [/failed to fetch|request failed|network ?error|transport/i, "The Xian node does not answer. Check your connection and try again."],
+  [/insufficient|not enough|balance too low/i, "There are not enough tokens for this."]
+];
+
+/** An error in words for the person at the screen, or null when they closed the wallet dialog. */
+export function explain(error: unknown): string | null {
+  if (error instanceof ConnectionClosedError) return null;
+  const message = error instanceof Error ? error.message : String(error);
+  const known = PLAIN.find(([pattern]) => pattern.test(message));
+  return known ? known[1] : message.replace(/^(\w*(Error|Exception)\s*:?\s*)+/, "").replace(/^['"(]+|['")]+$/g, "");
+}

@@ -1,0 +1,36 @@
+{
+  "name": "xian-dao",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -b --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.90.12",
+    "@xian-tech/client": "file:../xian-js/packages/client",
+    "@xian-tech/provider": "file:../xian-js/packages/provider",
+    "@xian-tech/types": "file:../xian-js/packages/types",
+    "@xian-tech/web-kit": "file:../xian-js/packages/web-kit",
+    "lucide-react": "^1.11.0",
+    "react": "^19.2.5",
+    "react-dom": "^19.2.5",
+    "react-router-dom": "^7.14.2"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.3.1",
+    "@types/node": "24.12.2",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.1",
+    "jsdom": "^29.1.1",
+    "typescript": "^6.0.3",
+    "vite": "^8.0.0",
+    "vitest": "^4.1.5"
+  },
+  "license": "MIT"
+}
