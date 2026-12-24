@@ -113,8 +113,8 @@ a.cell:focus-visible { outline-offset: -4px }
 .verdict h2 { min-height: 38px; font-size: clamp(22px, 2.4vw, 28px); font-weight: 750; font-stretch: 108%; letter-spacing: -.025em; line-height: 1.2; padding-right: 72px }
 .verdict > .seal { position: absolute; right: 26px; top: 20px; width: 48px; height: 48px; border-radius: 14px; transform: rotate(-6deg); animation: stamp .7s var(--ease) .25s both }
 .meter { display: grid; gap: 9px }
-.meter header { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; font-size: 15px }
-.meter header b { font-size: 17px; font-variant-numeric: tabular-nums; white-space: nowrap }
+.meter header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; align-items: baseline; font-size: 15px }
+.meter header b { font-size: 17px; font-variant-numeric: tabular-nums }
 .meter .track { position: relative; height: 16px }
 .meter .track > div { position: absolute; inset: 0; border-radius: 5px; background: var(--line); overflow: hidden; display: flex; gap: 2px }
 .meter .track i { width: var(--w); transform-origin: left; animation: grow 1s var(--ease) .1s both; transition: width .9s var(--ease) }
