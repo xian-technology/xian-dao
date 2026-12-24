@@ -1,0 +1,235 @@
+/* Home */
+
+.hero { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); align-items: center; gap: clamp(24px, 5vw, 80px); padding-block: clamp(28px, 3.4vw, 48px) }
+.hero h1 { font-size: clamp(42px, 5.9vw, 82px); line-height: 1.09; font-weight: 850; font-stretch: 118%; letter-spacing: -.048em; max-width: 9.4em }
+/* "vote" is stamped like the seal, as "Python" is on the main site. */
+.inked { display: inline-block; padding: .05em .09em .15em; margin: -.05em 0 -.15em -.09em; background: var(--seal); color: var(--on-seal); animation: press .6s var(--ease) .5s both }
+@keyframes press { from { transform: scale(1.07) rotate(-2deg) } }
+.lead { margin-top: 34px; font-size: clamp(18px, 1.6vw, 21px); line-height: 1.5; color: var(--ink-2); max-width: 540px }
+.hero .actions { margin-top: 32px }
+.hero-art { position: relative; aspect-ratio: 1; width: 100%; max-width: 460px; justify-self: end }
+.hero-art canvas { position: absolute; inset: 0; width: 100%; height: 100% }
+.hero-art .seal { position: absolute; left: 25%; top: 12%; width: 19%; height: auto; aspect-ratio: 1; margin-left: -9.5%; border-radius: 24%; opacity: 0 }
+.hero-art.passed .seal { opacity: 1; animation: stamp .7s var(--ease) both }
+
+.directory-bar { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; justify-content: space-between; margin-bottom: 28px }
+.directory-bar h2 { font-size: clamp(28px, 3.4vw, 42px) }
+.search { position: relative; width: min(380px, 100%) }
+.search svg { position: absolute; left: 16px; top: 16px; color: var(--muted) }
+.search .input { padding-left: 44px; border-radius: 999px }
+
+/* Ruled grids, as on the main site: each cell draws its rules into the 1px gap. */
+.ruled { display: grid; grid-template-columns: repeat(var(--columns, 3), minmax(0, 1fr)); gap: 1px; border-block: 1px solid var(--line); overflow: hidden }
+.cell { position: relative; display: flex; flex-direction: column; padding: 28px; background: var(--bg); box-shadow: 1px 1px 0 var(--line); transition: background-color .5s var(--ease) }
+a.cell:focus-visible { outline-offset: -4px }
+.cell::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: var(--seal); transform: scaleX(0); transform-origin: left; transition: transform .8s var(--ease) }
+.cell:hover { background: var(--bg-2) }
+.cell:hover::before { transform: none }
+.cell p { margin-top: 10px; font-size: 15.5px; color: var(--muted) }
+.cell > svg { margin-bottom: 26px }
+.dao-cell { min-height: 270px }
+.dao-cell .title { font-size: 25px; margin-top: 20px }
+.dao-cell p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden }
+.dao-cell dl { display: flex; gap: 28px; margin-top: auto; padding-top: 26px; font-size: 14px }
+.dao-cell dt { color: var(--muted) }
+.dao-cell dd { font-weight: 650; font-variant-numeric: tabular-nums }
+
+.path { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; position: relative; counter-reset: step }
+.path li { position: relative; padding-top: 34px }
+.path li::before { content: ""; position: absolute; left: 0; top: 0; width: 14px; height: 14px; border-radius: 4px; background: var(--ink) }
+.path li:last-child::before { background: var(--seal) }
+.path li:not(:last-child)::after { content: ""; position: absolute; left: 24px; right: -18px; top: 6px; height: 2px; background: var(--line-2) }
+.path p { margin-top: 8px; color: var(--muted); font-size: 15.5px }
+.path h3 { font-size: 19px }
+
+.closing { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 20px }
+.closing h2 { max-width: 16ch; font-size: clamp(32px, 4.6vw, 56px) }
+.closing p { color: var(--muted); font-size: 18px; max-width: 480px }
+
+/* A DAO */
+
+.page { padding-top: clamp(28px, 4vw, 52px) }
+.back { min-height: 24px; display: inline-flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 500; color: var(--muted); margin-bottom: 22px }
+.back:hover { color: var(--ink) }
+.dao-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 20px 40px }
+.dao-head > div:first-child { flex: 1 1 520px }
+.dao-head .purpose { margin-top: 16px; font-size: 18px; color: var(--ink-2); max-width: 640px }
+.dao-meta { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 18px; font-size: 14px; color: var(--muted); align-items: center }
+.dao-meta a { min-height: 24px; border-bottom: 1px solid var(--line-2) }
+.genuine { display: inline-flex; gap: 6px; align-items: center }
+.genuine svg { color: var(--jade) }
+.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line); margin-top: 36px }
+.facts > div { padding: 22px 22px 4px 0; border-right: 1px solid var(--line); margin-right: 22px }
+.facts > div:last-child { border-right: 0; margin-right: 0 }
+.facts dd { font-size: clamp(24px, 2.7vw, 36px); font-weight: 800; font-stretch: 112%; letter-spacing: -.035em; line-height: 1.1; font-variant-numeric: tabular-nums }
+.facts dd small { font-size: .5em; font-weight: 650; font-stretch: 100%; letter-spacing: 0; color: var(--muted); margin-left: .3em }
+.facts dt { font-size: 14px; color: var(--muted); margin-bottom: 6px }
+.tabs { display: flex; gap: 28px; margin-top: 40px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none }
+.tabs a { padding: 12px 0 14px; font-weight: 600; color: var(--muted); white-space: nowrap; box-shadow: inset 0 -2px 0 transparent; transition: color .2s, box-shadow .3s }
+.tabs a:hover { color: var(--ink) }
+.tabs a[aria-current=page] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--seal) }
+.tabs a:focus-visible { outline-offset: -3px }
+.columns { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: clamp(28px, 4vw, 56px); align-items: start; margin-top: 32px }
+.columns > aside { position: sticky; top: 96px; display: grid; gap: 16px }
+
+.proposal-row { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 10px 32px; align-items: center; padding: 22px 0; border-bottom: 1px solid var(--line); position: relative }
+.proposal-row .title { transition: color .2s }
+.proposal-row:hover .title { color: var(--seal-text) }
+.proposal-row .line { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 7px; font-size: 14px; color: var(--muted); align-items: center }
+.proposal-row .score { font-size: 14px; color: var(--muted); display: flex; justify-content: space-between; margin-top: 7px; font-variant-numeric: tabular-nums }
+.list-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--line) }
+
+/* Votes as a bar: for from the left, against from the right, abstentions between. */
+.tally { display: flex; gap: 2px; height: 12px; border-radius: 4px; overflow: hidden; background: var(--bg-2) }
+.tally i { flex: 0 0 auto; width: var(--w); transition: width .9s var(--ease) }
+.tally .for { background: var(--jade) }
+.tally .abstain { background: var(--grey) }
+.tally .against { background: var(--hatch); margin-left: auto; box-shadow: inset 0 0 0 1.5px var(--ink) }
+
+.your-votes .big { font-size: 38px; font-weight: 800; font-stretch: 112%; letter-spacing: -.04em; line-height: 1.05; font-variant-numeric: tabular-nums; overflow-wrap: anywhere }
+.your-votes .big small { font-size: 16px; font-weight: 650; font-stretch: 100%; letter-spacing: 0; color: var(--muted); margin-left: 6px }
+.your-votes > .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+.your-votes > .actions .button:not(.ghost), .your-votes > .actions .button:only-child { grid-column: 1 / -1 }
+.pair { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid var(--line); font-size: 15px }
+.pair dt { color: var(--muted) }
+.pair dd { text-align: right; font-variant-numeric: tabular-nums }
+
+.table { width: 100%; border-collapse: collapse; font-size: 15px }
+.table th { text-align: left; font-size: 14px; font-weight: 500; color: var(--muted); padding: 0 16px 12px 0; border-bottom: 1px solid var(--line) }
+.table td { padding: 15px 16px 15px 0; border-bottom: 1px solid var(--line); vertical-align: middle }
+.table :is(th, td):last-child { padding-right: 0 }
+.table .right { text-align: right; font-variant-numeric: tabular-nums }
+.power-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden }
+.power-bar i { display: block; height: 100%; background: var(--ink); width: var(--w); min-width: 2px; transform-origin: left; animation: grow .9s var(--ease) both }
+
+.rule-list li { padding: 18px 0; border-bottom: 1px solid var(--line); font-size: 18px; line-height: 1.45; max-width: 680px }
+.rule-list li:first-child { padding-top: 0 }
+
+/* One proposal */
+
+.proposal-head h1 { font-size: clamp(30px, 4vw, 50px); line-height: 1.06; font-weight: 800; font-stretch: 112%; letter-spacing: -.035em; max-width: 20ch }
+.proposal-head .line { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin-top: 18px; color: var(--muted); font-size: 15px }
+.verdict { padding: 28px; border-radius: var(--radius); background: var(--bg-2); display: grid; gap: 26px; position: relative }
+.verdict h2 { min-height: 38px; font-size: clamp(22px, 2.4vw, 28px); font-weight: 750; font-stretch: 108%; letter-spacing: -.025em; line-height: 1.2; padding-right: 72px }
+.verdict > .seal { position: absolute; right: 26px; top: 20px; width: 48px; height: 48px; border-radius: 14px; transform: rotate(-6deg); animation: stamp .7s var(--ease) .25s both }
+.meter { display: grid; gap: 9px }
+.meter header { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; font-size: 15px }
+.meter header b { font-size: 17px; font-variant-numeric: tabular-nums; white-space: nowrap }
+.meter .track { position: relative; height: 16px }
+.meter .track > div { position: absolute; inset: 0; border-radius: 5px; background: var(--line); overflow: hidden; display: flex; gap: 2px }
+.meter .track i { width: var(--w); transform-origin: left; animation: grow 1s var(--ease) .1s both; transition: width .9s var(--ease) }
+.meter .for { background: var(--jade) } .meter .abstain { background: var(--grey) }
+.meter .against { background: var(--hatch); box-shadow: inset 0 0 0 1.5px var(--ink); flex: 1; border-radius: 0 5px 5px 0 }
+.meter .mark { position: absolute; left: var(--at); top: -5px; bottom: -5px; width: 2px; background: var(--ink); box-shadow: 0 0 0 2px var(--bg-2) }
+.meter footer { font-size: 14px; color: var(--muted) }
+.legend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding-top: 20px; border-top: 1px solid var(--line) }
+.legend dt { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted) }
+.legend dt i { width: 12px; height: 12px; border-radius: 3px; flex: none }
+.legend .for i { background: var(--jade) } .legend .abstain i { background: var(--grey) }
+.legend .against i { background: var(--hatch); box-shadow: inset 0 0 0 1.5px var(--ink) }
+.legend dd { margin-top: 3px; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; overflow-wrap: anywhere }
+
+.steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr) }
+.steps li { position: relative; padding: 26px 14px 0 0; font-size: 14px; color: var(--muted) }
+.steps li b { display: block; color: var(--ink); font-size: 15px }
+.steps li::before { content: ""; position: absolute; left: 0; right: 0; top: 7px; height: 2px; background: var(--line-2) }
+.steps li:last-child::before, .steps li:last-child i { display: none }
+.steps li::after { content: ""; position: absolute; left: 0; top: 1px; width: 14px; height: 14px; border-radius: 50%; background: var(--bg); box-shadow: inset 0 0 0 2px var(--line-2) }
+.steps li.done::after { background: var(--ink); box-shadow: none }
+.steps li.done i { position: absolute; left: 0; top: 7px; height: 2px; width: var(--w, 0); background: var(--ink); transform-origin: left; animation: grow .8s var(--ease) both }
+
+.section { margin-top: 44px }
+.section > h2 { font-size: 22px; font-weight: 750; font-stretch: 108%; letter-spacing: -.02em; margin-bottom: 16px }
+.prose p { max-width: 68ch; white-space: pre-line; overflow-wrap: anywhere }
+.prose p + p { margin-top: 1em }
+.prose a { border-bottom: 1.5px solid var(--line-2) } .prose a:hover { border-color: var(--seal) }
+.action { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 14px; padding: 18px 0; border-top: 1px solid var(--line); align-items: start }
+.action:last-child { border-bottom: 1px solid var(--line) }
+.action > svg { margin-top: 2px }
+.action .says { font-size: 17px; font-weight: 550; overflow-wrap: anywhere }
+.action details { margin-top: 8px; font-size: 14px; color: var(--muted) }
+.action summary { cursor: pointer; width: fit-content; padding-block: 3px }
+.action pre { margin-top: 8px; padding: 14px; border-radius: 12px; background: var(--bg-2); color: var(--ink-2); font: 13px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere }
+
+.choices { display: grid; gap: 8px }
+.choices label { position: relative; display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 0 16px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--control); font-weight: 600; cursor: pointer; transition: box-shadow .2s, background-color .2s }
+.choices label:hover { box-shadow: inset 0 0 0 1.5px var(--ink) }
+.choices label:has(:checked) { box-shadow: inset 0 0 0 2px var(--ink); background: var(--bg-2) }
+.choices label:has(:focus-visible) { outline: 2px solid var(--seal); outline-offset: 2px }
+.choices input { position: absolute; opacity: 0 }
+.choices i { width: 14px; height: 14px; border-radius: 4px; flex: none }
+.choices .for i { background: var(--jade) } .choices .abstain i { background: var(--grey) }
+.choices .against i { background: var(--hatch); box-shadow: inset 0 0 0 1.5px var(--ink) }
+.stamped { display: flex; align-items: center; gap: 16px }
+.stamped .seal { width: 52px; height: 52px; border-radius: 14px; transform: rotate(-6deg); animation: stamp .7s var(--ease) both }
+.stamped b { font-size: 19px; letter-spacing: -.015em }
+.ballots li { padding: 14px 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; font-size: 15px }
+.ballots li p { grid-column: 1 / -1; color: var(--ink-2); overflow-wrap: anywhere }
+.ballots .choice { display: inline-flex; gap: 8px; align-items: center; margin-left: 12px; font-weight: 600; font-size: 14px }
+.ballots .choice i { width: 10px; height: 10px; border-radius: 3px; background: var(--grey) }
+.ballots .choice.for i { background: var(--jade) }
+.ballots .choice.against i { background: var(--hatch); box-shadow: inset 0 0 0 1.5px var(--ink) }
+
+/* Forms: create a DAO, make a proposal */
+
+.form-section { padding: 36px 0; border-top: 1px solid var(--line); display: grid; gap: 22px }
+.form-section > header p { color: var(--muted); margin-top: 6px; max-width: 60ch }
+.form-section > header h2 { font-size: 24px; font-weight: 750; font-stretch: 108%; letter-spacing: -.025em }
+.options { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px }
+.options label { position: relative; display: block; padding: 18px; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--control); cursor: pointer; transition: box-shadow .2s, background-color .2s }
+.options label:hover { box-shadow: inset 0 0 0 1.5px var(--ink) }
+.options label:has(:checked) { box-shadow: inset 0 0 0 2px var(--ink); background: var(--bg-2) }
+.options label:has(:focus-visible) { outline: 2px solid var(--seal); outline-offset: 2px }
+.options input { position: absolute; opacity: 0 }
+.options b { display: block; font-size: 17px; letter-spacing: -.01em }
+.options span { display: block; margin-top: 5px; font-size: 14.5px; line-height: 1.45; color: var(--muted) }
+.seat-row { display: grid; grid-template-columns: minmax(0, 1fr) 92px 44px; gap: 8px; align-items: start }
+.span { display: flex; gap: 8px } .span .input { flex: 1 } .field .span select { width: 122px; flex: none }
+.add-actions { display: flex; flex-wrap: wrap; gap: 8px }
+.add-actions .button svg { width: 17px }
+.draft { padding: 22px; border-radius: var(--radius); box-shadow: inset 0 0 0 1px var(--line-2); display: grid; gap: 18px; animation: rise .35s var(--ease) }
+.draft > header { display: flex; justify-content: space-between; align-items: center }
+.draft > header .icon-button { margin: -8px }
+.checked { display: flex; gap: 10px; font-size: 14.5px; padding-top: 16px; border-top: 1px solid var(--line) }
+.action > .checked { border: 0; padding: 2px 0 0; max-width: 260px }
+.checked svg { margin-top: 2px } .checked.good svg { color: var(--jade) } .checked.bad svg { color: var(--seal) }
+.summary h2 { font-size: 18px } .summary li { padding: 11px 0; border-top: 1px solid var(--line); font-size: 15px; line-height: 1.45 }
+.summary li:first-child { border-top: 0 }
+
+@media (max-width: 980px) {
+  .ruled { --columns: 2 }
+  .columns { grid-template-columns: minmax(0, 1fr) }
+  .columns > aside { position: static }
+  .columns > aside.first { order: -1 }
+  .path { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .path li:nth-child(2)::after { display: none }
+}
+@media (max-width: 860px) {
+  .hero { grid-template-columns: minmax(0, 1fr) }
+  .hero-art { max-width: 300px; justify-self: center }
+}
+@media (max-width: 600px) {
+  .ruled { --columns: 1 }
+  .hero-art { max-width: 260px }
+  .dao-cell { min-height: 0 }
+  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .facts > div { padding: 18px 12px 18px 0; margin-right: 12px }
+  .facts > div:nth-child(2n) { border-right: 0; margin-right: 0 }
+  .facts > div:nth-child(n+3) { border-top: 1px solid var(--line) }
+  .proposal-row { grid-template-columns: minmax(0, 1fr) }
+  .path { grid-template-columns: minmax(0, 1fr); gap: 26px }
+  .path li { padding: 0 0 0 32px } .path li::before { top: 5px }
+  .path li:not(:last-child)::after, .path li:nth-child(2)::after { display: block; left: 6px; right: auto; top: 26px; bottom: -24px; width: 2px; height: auto }
+  .steps { grid-auto-flow: row; gap: 16px }
+  .steps li { padding: 0 0 0 28px }
+  .steps li::before { left: 6px; right: auto; top: 16px; bottom: -18px; width: 2px; height: auto }
+  .steps li::after { top: 3px }
+  .steps li.done i { display: none }
+  .verdict { padding: 22px }
+  .legend { gap: 10px } .legend dd { font-size: 17px }
+  .table .wide-only { display: none }
+}
+
+.todo { display: grid; gap: 4px; margin-top: 6px }
+.panel .todo li { padding: 0 0 0 16px; border: 0; position: relative; font-size: 14px }
+.todo li::before { content: ""; position: absolute; left: 0; top: .55em; width: 6px; height: 6px; border-radius: 2px; background: var(--grey) }
