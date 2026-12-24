@@ -24,6 +24,8 @@ const problems = (changes: Partial<typeof fields>, facts = {}) => creationProble
 test("a complete form has no problems", () => {
   expect(problems({})).toEqual([]);
   expect(problems({ voting: "seats" }, { tokenFound: false })).toEqual([]);
+  expect(problems({ voting: "seats", rules: { ...fields.rules, quorumPercent: "0" } })).toEqual(["Correct the rules."]);
+  expect(problems({ rules: { ...fields.rules, quorumPercent: "0" } })).toEqual([]);
 });
 
 test("each gap is named", () => {

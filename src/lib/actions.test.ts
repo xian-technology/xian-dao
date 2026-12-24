@@ -66,3 +66,24 @@ group("ruleText", () => {
     expect(ruleText(key, value)).toBe(words);
   });
 });
+
+group("details of an action", () => {
+  const own = (name: string, kwargs: object) => ({ contract: dao.contract, function: name, kwargs: { ...kwargs } });
+  it("names only what changes in the profile, and all of it when nothing does", () => {
+    const old = { name: dao.name, purpose: dao.purpose, link: dao.link };
+    expect(parts(own("change_profile", { ...old, name: "Lake" }))).toEqual(["Set the name to “Lake”"]);
+    expect(parts(own("change_profile", old))).toEqual([`Set the name to “${dao.name}”, no purpose, no website`]);
+  });
+  it("does not guess at incomplete calls", () => {
+    expect(describe(dao, own("change_profile", { name: 5 })).kind).toBe("call");
+    expect(describe(dao, own("propose", { name: "Lake" }))).toEqual({ kind: "call", parts: ["Call con_club.propose"] });
+    expect(describe(dao, own("change_rules", { settings: {}, more: 1 })).kind).toBe("call");
+  });
+  it("counts votes in words", () => {
+    expect(parts(setSeats(dao, BOB, 1))).toEqual(["Give ", { account: BOB }, " 1 vote"]);
+    expect(parts(setSeats(dao, BOB, 2))).toEqual(["Give ", { account: BOB }, " 2 votes"]);
+  });
+  it("shows nothing as null", () => {
+    expect(ruleText("owner", null)).toBe("owner: null");
+  });
+});

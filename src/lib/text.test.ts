@@ -71,3 +71,32 @@ describe("rules", () => {
     expect(ruleWarnings(dao.rules, null)).toEqual([]);
   });
 });
+
+describe("limits of the rules, as the contract has them", () => {
+  const fields = {
+    votingSeconds: 259200, delaySeconds: 86400, quorumPercent: "20", quorumVotes: "100",
+    approvalPercent: "50", proposalVotes: "10", earlyClose: false
+  };
+  const MONTH = 30 * 86400;
+  it.each([
+    ["votingSeconds", [300, MONTH], [299, MONTH + 1]],
+    ["delaySeconds", [0, MONTH], [-1, MONTH + 1]],
+    ["quorumPercent", ["0", "100", "12.5"], ["100.1", "-1", ""]],
+    ["approvalPercent", ["50", "100"], ["49.9", "100.1", "x"]],
+    ["quorumVotes", ["1", "0.5"], ["0", ""]],
+    ["proposalVotes", ["0", "1"], ["", "-1"]]
+  ])("%s", (field, good, bad) => {
+    const problems = (value: unknown, seats = false) => Object.keys(ruleProblems({ ...fields, [field]: value }, seats));
+    for (const value of good) expect(problems(value)).toEqual([]);
+    for (const value of bad) expect(problems(value)).toEqual([field]);
+  });
+  it("needs a quorum from everyone with a seat", () => {
+    expect(ruleProblems({ ...fields, quorumPercent: "1" }, true)).toEqual({});
+    expect(ruleProblems({ ...fields, quorumPercent: "0.9" }, true)).toHaveProperty("quorumPercent");
+  });
+  it("warns only beyond an hour, a day and half of the supply", () => {
+    const rules = toRules({ ...fields, votingSeconds: 86400, delaySeconds: 3600, quorumVotes: "500" }, false);
+    expect(ruleWarnings(rules, "1000")).toEqual([]);
+    expect(ruleWarnings({ ...rules, quorumVotes: "500.1" }, "1000")).toHaveLength(1);
+  });
+});
