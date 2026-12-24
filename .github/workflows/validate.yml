@@ -1,0 +1,111 @@
+name: Validate
+
+on:
+  push:
+    branches:
+      - "*"
+  pull_request:
+    branches:
+      - "*"
+
+permissions:
+  contents: read
+
+jobs:
+  website:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out xian-dao
+        uses: actions/checkout@v7
+        with:
+          path: xian-dao
+
+      - name: Check out xian-js
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/xian-js
+          ref: 8752552e62560ba993b8b2b88bd7c2423b5f6199
+          path: xian-js
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            xian-js/package-lock.json
+            xian-dao/package-lock.json
+
+      - name: Install and build xian-js
+        working-directory: xian-js
+        run: |
+          npm ci
+          npm run build
+
+      - name: Install xian-dao
+        working-directory: xian-dao
+        run: |
+          npm ci
+          npm audit --include=dev --audit-level=info
+
+      - name: Test
+        working-directory: xian-dao
+        run: npm test
+
+      - name: Check types and build
+        working-directory: xian-dao
+        run: npm run build
+
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out xian-dao
+        uses: actions/checkout@v7
+        with:
+          path: xian-dao
+
+      - name: Check out xian-contracting
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/xian-contracting
+          ref: ed16bfdf85f72f2f9529e255b2d278da1b502c0e
+          path: xian-contracting
+
+      - name: Check out xian-configs
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/xian-configs
+          ref: de3dd7a3fa3ad3469b987fef1d4de345315ac2fc
+          path: xian-configs
+
+      - name: Check out xian-py
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/xian-py
+          ref: e386288da6a3accc0b8269a7b2cc0d49a0b78b1c
+          path: xian-py
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      - name: Install uv
+        run: python -m pip install uv
+
+      - name: Set up Rust for the native VM
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Sync Python dependencies
+        working-directory: xian-dao
+        run: uv sync --locked --group dev
+
+      - name: Lint
+        working-directory: xian-dao
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+
+      - name: Test the contracts
+        working-directory: xian-dao
+        run: uv run --locked pytest -q

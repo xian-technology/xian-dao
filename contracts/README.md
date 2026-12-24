@@ -1,0 +1,80 @@
+# Contracts
+
+## Purpose
+
+The contracts behind every DAO: one counts votes, one is the DAO, one creates DAOs.
+
+## Contents
+
+- `con_dao_power.py` counts votes. It holds locked tokens and the seats of DAOs, and
+  remembers the votes of every account per block. It has no owner.
+- `con_dao.py` is one DAO: treasury, proposals, votes and rules.
+- `con_dao_factory.py` creates DAOs and lists them. It is **generated** from
+  `con_dao.py` and `scripts/factory_template.py`. Do not edit it.
+
+After any change run `uv run python scripts/build_factory.py`. It rebuilds the factory
+and the hashes in `contract-bundle.json`. The tests fail when they are out of date.
+
+The chain has to run the `time_checkpoints` system contract.
+
+## The Rules of a DAO
+
+| Rule | Allowed | Meaning |
+| --- | --- | --- |
+| `voting_seconds` | 5 minutes to 30 days | How long a vote lasts |
+| `delay_seconds` | 0 to 30 days | Wait between approval and execution |
+| `quorum_percent` | 0 to 100 | Share of all votes that must be cast for or abstain |
+| `quorum_votes` | above 0, token DAOs only | The quorum is never lower than this |
+| `approval_percent` | 50 to 100 | Share of for among for and against. For must always be more than against. |
+| `proposal_votes` | 0 or more, token DAOs only | Votes needed to make a proposal |
+| `early_close` | yes or no | End once the votes still missing cannot change the result |
+
+Rules, profile and guardian change only through an approved proposal. Open proposals
+keep the rules they started with.
+
+## Decisions and Reasons
+
+- **Votes count as of the block before the proposal.** Nobody can borrow tokens, vote
+  and return them, or vote twice by moving tokens.
+- **Votes against do not count towards the quorum.** Otherwise opponents could turn a
+  proposal that has too little support into an approved one by voting against it.
+- **A token DAO needs a fixed minimum of votes.** Without one, the first account to
+  lock a token could empty a treasury. New minimums cannot be higher than the votes
+  that exist, so a DAO cannot lock itself out.
+- **A late turn extends the vote.** If a vote shortly before the end changes the
+  result, voting goes on for a quarter of the voting period, at most a day. It never
+  lasts longer than twice the planned time.
+- **Unlocking takes the votes at once and pays out later.** The waiting time is one
+  setting of `con_dao_power`, three days by default. Unlocking more tokens restarts it.
+- **Locked tokens are not in the treasury.** No DAO can touch them.
+- **The guardian can only cancel.** It cannot cancel a proposal whose only call
+  replaces the guardian, so it cannot keep itself in office. It is optional.
+- **At most five open proposals per account,** so nobody can flood a DAO.
+- **Fees for developers** that a DAO contract earns go to its own treasury.
+
+Voting time starts with the block after the proposal. On a network that makes blocks
+only when needed, the clock starts when that block comes.
+
+## Functions
+
+| Contract | For accounts | For reading |
+| --- | --- | --- |
+| `con_dao_power` | `lock`, `unlock`, `cancel_unlock`, `withdraw`, `delegate` | `get_account`, `list_members`, `past_power`, `past_total`, `total_power` |
+| a DAO | `propose`, `vote`, `execute`, `cancel` | `get_dao`, `get_proposal`, `list_proposals`, `list_ballots`, `get_voter` |
+| `con_dao_factory` | `create_dao` | `get_creation`, `list_daos` |
+
+Only the DAO itself can call `change_rules`, `change_guardian` and `change_profile`.
+`con_dao_power.set_seats` sets seats for the contract that calls it, and nobody else.
+
+Votes are kept in books. `lock-<token>` belongs to everyone who locks that token, so
+one lock counts in every DAO that votes with it. `seat-<contract>` belongs to one DAO.
+
+Anyone can deploy a contract that looks like a DAO. `get_creation` returns a record
+only for DAOs made by the factory.
+
+## Costs
+
+`uv run python scripts/measure_chi.py` prints the cost of every action. At the time of
+writing: creating a DAO about 25,000 chi, a proposal 1,800, a vote 1,550 no matter how
+many have voted, locking 830. Add about 100 to a simulated cost: the first transaction
+in a block that asks for the time pays for writing it down.
