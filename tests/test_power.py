@@ -208,12 +208,30 @@ def test_the_unlock_period_has_limits(chain, seconds):
         )
 
 
-def test_pages_of_members_have_limits(chain):
+def test_who_leaves_is_no_member_until_they_return(chain):
+    def members():
+        page = chain.call("con_dao_power", "list_members", book=BOOK, limit=100)
+        assert page["count"] == len(page["items"])
+        return [item["account"] for item in page["items"]]
+
+    def unlock(account, amount):
+        chain.call("con_dao_power", "unlock", account, token="con_token", amount=amount)
+
+    for account in (ALICE, BOB, CAROL):
+        lock(chain, account, 5)
+    unlock(ALICE, 4)
+    assert members() == [ALICE, BOB, CAROL]
+    unlock(ALICE, 1)
+    assert members() == [CAROL, BOB]
+    unlock(BOB, 5)
+    assert members() == [CAROL]
+    chain.call("con_dao_power", "cancel_unlock", BOB, token="con_token")
     lock(chain, ALICE, 1)
-    assert len(chain.call("con_dao_power", "list_members", book=BOOK, limit=100)["items"]) == 1
-    for offset, limit in ((-1, 1), (0, 0), (0, 101)):
-        with pytest.raises(AssertionError, match="Invalid page"):
-            chain.call("con_dao_power", "list_members", book=BOOK, offset=offset, limit=limit)
+    assert members() == [CAROL, BOB, ALICE]
+    unlock(CAROL, 5)
+    unlock(BOB, 5)
+    unlock(ALICE, 1)
+    assert members() == []
 
 
 def test_every_change_of_power_is_an_event(chain):

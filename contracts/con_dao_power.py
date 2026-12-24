@@ -28,8 +28,9 @@ withdrawals = Hash()
 history = Hash()
 history_length = Hash(default_value=0)
 member_count = Hash(default_value=0)
+# members[book, n] for n = 1..member_count, and where each account stands (0: not a member).
 members = Hash()
-known = Hash(default_value=False)
+positions = Hash(default_value=0)
 
 LockedEvent = LogEvent(
     "Locked",
@@ -112,13 +113,33 @@ def latest_power(book: str, kind: str, holder: str):
     return power_at(book, kind, holder, block_num)
 
 
+def add_member(book: str, account: str):
+    number = member_count[book] + 1
+    member_count[book] = number
+    members[book, number] = account
+    positions[book, account] = number
+
+
+def remove_member(book: str, account: str):
+    """The last member takes the free place, so the list has no gaps."""
+    number = member_count[book]
+    last = members[book, number]
+    place = positions[book, account]
+    members[book, place] = last
+    positions[book, last] = place
+    members[book, number] = None
+    positions[book, account] = 0
+    member_count[book] = number - 1
+
+
 def change_units(book: str, account: str, change):
-    units[book, account] += change
-    if not known[book, account]:
-        known[book, account] = True
-        number = member_count[book] + 1
-        member_count[book] = number
-        members[book, number] = account
+    before = units[book, account]
+    after = before + change
+    units[book, account] = after
+    if before == 0:
+        add_member(book, account)
+    if after == 0:
+        remove_member(book, account)
     add_power(book, MEMBER, delegates[book, account] or account, change)
     add_power(book, TOTAL, EVERYONE, change)
 
@@ -258,7 +279,7 @@ def get_account(book: str, account: str) -> dict:
 
 @export(typecheck=True)
 def list_members(book: str, offset: int = 0, limit: int = 50) -> dict:
-    """Accounts in the order they joined, including those that left."""
+    """Everyone with locked tokens or seats, in no fixed order."""
     assert offset >= 0 and 0 < limit <= MAX_PAGE, "Invalid page."
     count = member_count[book]
     last = min(count, offset + limit)
