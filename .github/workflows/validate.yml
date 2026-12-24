@@ -24,7 +24,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/xian-js
-          ref: 8752552e62560ba993b8b2b88bd7c2423b5f6199
+          ref: 112575861818bc8d1af925f21765945a16bba7af
           path: xian-js
 
       - name: Set up Node.js
