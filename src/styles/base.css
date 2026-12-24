@@ -194,12 +194,13 @@ code { font-family: var(--mono); font-size: .88em; overflow-wrap: anywhere }
 /* Header */
 
 .site-header {
-  position: sticky; top: 0; z-index: 50; view-transition-name: site-header;
+  position: sticky; top: 0; z-index: 50;
   border-bottom: 1px solid var(--line);
 }
-/* On its own layer: a blurred header would hold the fixed navigation of phones inside it. */
+/* The blur has its own layer: a blurred header would hold the fixed navigation of phones inside it.
+   Only the bar has a transition name: on the header it would cut the blur off from the page. */
 .site-header::before { content: ""; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: saturate(1.4) blur(18px) }
-.bar { display: flex; align-items: center; gap: 20px; height: 72px; max-width: calc(1240px + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter) }
+.bar { view-transition-name: site-header; display: flex; align-items: center; gap: 20px; height: 72px; max-width: calc(1240px + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter) }
 .brand { display: inline-flex; align-items: center; gap: 11px; font-weight: 800; font-stretch: 118%; font-size: 23px; letter-spacing: -.04em; white-space: nowrap }
 .brand .seal { transition: transform .5s var(--ease) }
 .brand:hover .seal { transform: rotate(-8deg) scale(1.06) }
