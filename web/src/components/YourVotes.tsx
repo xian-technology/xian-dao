@@ -34,9 +34,9 @@ export function YourVotes({ dao }: { dao: Dao }) {
           <div className="actions">
             {dao.token && <button type="button" className="button compact" onClick={() => setOpen("lock")}>Lock {unit}</button>}
             {dao.token && member.data.units !== "0" && <button type="button" className="button ghost compact" onClick={() => setOpen("unlock")}>Unlock</button>}
-            {member.data.units !== "0" && <button type="button" className="button ghost compact" onClick={() => setOpen("delegate")}>Delegate</button>}
+            {(member.data.units !== "0" || member.data.delegate !== account) && <button type="button" className="button ghost compact" onClick={() => setOpen("delegate")}>Delegate</button>}
           </div>
-          {open === "lock" && <LockDialog dao={dao} token={dao.token!} account={account} unit={unit} onClose={() => setOpen(null)} />}
+          {open === "lock" && <LockDialog dao={dao} token={dao.token!} account={account} own={member.data.delegate === account} unit={unit} onClose={() => setOpen(null)} />}
           {open === "unlock" && <UnlockDialog dao={dao} token={dao.token!} locked={member.data.units} unit={unit} onClose={() => setOpen(null)} />}
           {open === "delegate" && <DelegateDialog dao={dao} member={member.data} account={account} onClose={() => setOpen(null)} />}
         </>
@@ -53,7 +53,7 @@ function Power({ dao, member, unit }: { dao: Dao; member: Member; unit: string }
       <p className="big">{format(member.power)}<small>{member.power === "1" && !dao.token ? "vote" : unit}</small></p>
       <p className="muted small" style={{ marginTop: 6 }}>
         {member.power === "0"
-          ? own ? (dao.token ? `Lock ${unit} to vote and to make proposals.` : "This account has no seat here.") : "Someone else votes for you."
+          ? own || member.units === "0" ? (dao.token ? `Lock ${unit} to vote and to make proposals.` : "This account has no seat here.") : "Someone else votes for you."
           : `${percent(share(member.power, dao.totalPower))} of all votes`}
       </p>
       {(!own || received !== "0") && (
@@ -101,7 +101,7 @@ function AmountField({ value, onChange, available, unit, hint }: {
   );
 }
 
-function LockDialog({ dao, token, account, unit, onClose }: { dao: Dao; token: string; account: string; unit: string; onClose: () => void }) {
+function LockDialog({ dao, token, account, own, unit, onClose }: { dao: Dao; token: string; account: string; own: boolean; unit: string; onClose: () => void }) {
   const [text, setText] = useState("");
   const { busy, run } = useSend();
   const balance = useBalance(token, account);
@@ -116,7 +116,7 @@ function LockDialog({ dao, token, account, unit, onClose }: { dao: Dao; token: s
         ...(compare(allowed, amount!) < 0 ? [{ contract: token, function: "approve", kwargs: { amount: encoded, to: dao.power } }] : []),
         { contract: dao.power, function: "lock", kwargs: { token, amount: encoded } }
       ];
-    }, `${format(amount!)} ${unit} locked. You can vote on every new proposal.`);
+    }, `${format(amount!)} ${unit} locked. ${own ? "You" : "Your delegate"} can vote on every new proposal.`);
     if (done) onClose();
   }
   return (

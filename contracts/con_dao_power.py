@@ -228,11 +228,12 @@ def delegate(book: str, to: str):
     account = ctx.caller
     before = delegates[book, account] or account
     assert to != before, "This account already votes for you."
+    delegates[book, account] = None if to == account else to
+    # Without own power the choice still holds for what the account gets later.
     amount = units[book, account]
-    assert amount > 0, "You have no voting power in this book."
-    delegates[book, account] = to
-    add_power(book, MEMBER, before, -amount)
-    add_power(book, MEMBER, to, amount)
+    if amount > 0:
+        add_power(book, MEMBER, before, -amount)
+        add_power(book, MEMBER, to, amount)
     DelegatedEvent({"book": book, "account": account, "to": to})
 
 

@@ -391,6 +391,25 @@ it.each([
   expect(screen.getByText("Someone else votes for you.")).toBeTruthy();
 });
 
+it("changes a delegation while nothing is locked", async () => {
+  wallet.account = ALICE;
+  node.answers.get_account = { account: ALICE, units: 0, power: 0, delegate: BOB, withdrawal: null };
+  open("/dao/con_club");
+  expect(await screen.findByText(/Lock RIVER to vote/)).toBeTruthy();
+  expect(screen.getByText("Voting for you")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Delegate" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Take my votes back" }));
+  await waitFor(() => expect(wallet.sent).toMatchObject([{ function: "delegate", kwargs: { book: "lock-con_token", to: ALICE } }]));
+});
+
+it("offers no delegation to an account without votes", async () => {
+  wallet.account = ALICE;
+  node.answers.get_account = { account: ALICE, units: 0, power: 0, delegate: ALICE, withdrawal: null };
+  open("/dao/con_club");
+  expect(await screen.findByText(/Lock RIVER to vote/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Delegate" })).toBeNull();
+});
+
 it.each([
   ["treasury", "Add to the treasury"],
   ["members", "16%"],

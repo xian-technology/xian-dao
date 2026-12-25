@@ -50,6 +50,8 @@ keep the rules they started with.
   lasts longer than twice the planned time.
 - **Unlocking takes the votes at once and pays out later.** The waiting time is one
   setting of `con_dao_power`, three days by default. Unlocking more tokens restarts it.
+- **A delegation is a choice, not an amount.** It stays when all tokens are unlocked and
+  holds for tokens locked later. It can be changed or taken back at any time.
 - **Locked tokens are not in the treasury.** No DAO can touch them.
 - **The guardian can only cancel.** It cannot cancel a proposal whose only call
   replaces the guardian, so it cannot keep itself in office. It is optional.

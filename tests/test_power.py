@@ -140,10 +140,26 @@ def test_delegated_power_follows_later_locks_and_comes_back(chain):
     assert chain.call("con_dao_power", "total_power", book=BOOK) == 55
 
 
-def test_delegation_needs_power_a_new_target_and_a_valid_name(chain):
-    with pytest.raises(AssertionError, match="no voting power"):
-        chain.call("con_dao_power", "delegate", book=BOOK, to=BOB)
+def test_a_delegation_can_change_while_nothing_is_locked(chain):
+    def delegate(to):
+        chain.call("con_dao_power", "delegate", book=BOOK, to=to)
+        about = chain.call("con_dao_power", "get_account", book=BOOK, account=ALICE)
+        assert (about["units"], about["power"], about["delegate"]) == (0, 0, to)
+
     lock(chain, ALICE, 40)
+    chain.call("con_dao_power", "delegate", book=BOOK, to=BOB)
+    chain.call("con_dao_power", "unlock", token="con_token", amount=40)
+    delegate(CAROL)
+    lock(chain, ALICE, 10)
+    assert [power(chain, each) for each in (ALICE, BOB, CAROL)] == [0, 0, 10]
+    chain.call("con_dao_power", "unlock", token="con_token", amount=10)
+    delegate(ALICE)
+    lock(chain, ALICE, 10)
+    assert [power(chain, each) for each in (ALICE, BOB, CAROL)] == [10, 0, 0]
+    assert chain.call("con_dao_power", "total_power", book=BOOK) == 10
+
+
+def test_delegation_needs_a_new_target_and_a_valid_name(chain):
     with pytest.raises(AssertionError, match="already votes for you"):
         chain.call("con_dao_power", "delegate", book=BOOK, to=ALICE)
     for name in ("", "a:b", "A" * 64, "a" * 65):
