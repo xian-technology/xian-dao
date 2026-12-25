@@ -37,8 +37,8 @@ proposals = Hash()
 descriptions = Hash()
 actions = Hash()
 tally = Hash(default_value=0)
-# Set when voting ends at another time than planned.
-closing_times = Hash()
+# The last vote that turned the result: {"height", "certain"}. A certain one ends the vote.
+turns = Hash()
 # {"status", "by", "at"} once executed or cancelled.
 results = Hash()
 ballots = Hash()
@@ -59,9 +59,7 @@ VotedEvent = LogEvent(
         "reason": str,
     },
 )
-VotingEndChangedEvent = LogEvent(
-    "VotingEndChanged", {"proposal_id": indexed(int), "ends_at": str, "cause": str}
-)
+ResultTurnedEvent = LogEvent("ResultTurned", {"proposal_id": indexed(int), "result": str})
 ExecutedEvent = LogEvent("Executed", {"proposal_id": indexed(int), "by": indexed(str)})
 CancelledEvent = LogEvent("Cancelled", {"proposal_id": indexed(int), "by": indexed(str)})
 RulesChangedEvent = LogEvent("RulesChanged", {"rules": str})
@@ -266,14 +264,29 @@ def require_proposal(proposal_id: int):
 
 
 def closing_time(proposal_id: int, proposal: dict):
-    """When voting ends, or None in the proposal's first block, whose time may be stale."""
-    changed = closing_times[proposal_id]
-    if changed is not None:
-        return changed
+    """When voting ends, or None in the proposal's first block, whose time may be stale.
+
+    In the block of a turn this is the earliest end: the next block tells its time.
+    """
+    turn = turns[proposal_id]
+    if turn is not None:
+        turned = time_checkpoints.get_anchor(height=turn["height"])
+        if turned is None:
+            turned = now
+        if turn["certain"]:
+            return turned
     opened = time_checkpoints.get_anchor(height=proposal["height"])
     if opened is None:
         return None
-    return opened + datetime.timedelta(seconds=proposal["voting_seconds"])
+    period = proposal["voting_seconds"]
+    planned = opened + datetime.timedelta(seconds=period)
+    if turn is None:
+        return planned
+    # A vote that turns the result shortly before the end leaves others time to
+    # answer. That never makes voting last longer than twice the planned period.
+    answered = turned + datetime.timedelta(seconds=min(DAY, period // 4))
+    latest = opened + datetime.timedelta(seconds=2 * period)
+    return max(planned, turned, min(answered, latest))
 
 
 def is_approved(proposal: dict, votes: dict):
@@ -320,28 +333,15 @@ def status_of(proposal_id: int):
     return "expired"
 
 
-def move_closing_time(proposal_id: int, closes: Any, cause: str):
-    closing_times[proposal_id] = closes
-    VotingEndChangedEvent({"proposal_id": proposal_id, "ends_at": str(closes), "cause": cause})
-
-
-def update_closing_time(proposal_id: int, proposal: dict, before: dict, votes: dict):
-    if proposal["early_close"] and is_certain(proposal, votes):
-        move_closing_time(proposal_id, now, "decided")
+def record_turn(proposal_id: int, proposal: dict, before: dict, votes: dict):
+    certain = proposal["early_close"] and is_certain(proposal, votes)
+    passing = is_approved(proposal, votes)
+    if passing == is_approved(proposal, before) and not certain:
         return
-    if is_approved(proposal, before) == is_approved(proposal, votes):
-        return
-    closes = closing_time(proposal_id, proposal)
-    if closes is None:
-        return
-    # A vote that turns the result shortly before the end leaves others time to
-    # answer. Voting never lasts longer than twice the planned period.
-    window = min(DAY, proposal["voting_seconds"] // 4)
-    opened = time_checkpoints.get_anchor(height=proposal["height"])
-    latest = opened + datetime.timedelta(seconds=2 * proposal["voting_seconds"])
-    extended = min(now + datetime.timedelta(seconds=window), latest)
-    if extended > closes:
-        move_closing_time(proposal_id, extended, "late vote")
+    # Like a proposal, a turn counts from the next block: this block's time can be old.
+    turns[proposal_id] = {"height": time_checkpoints.request_anchor(), "certain": certain}
+    result = "certain" if certain else "passing" if passing else "failing"
+    ResultTurnedEvent({"proposal_id": proposal_id, "result": result})
 
 
 @export(typecheck=True)
@@ -374,7 +374,7 @@ def vote(proposal_id: int, choice: str, reason: str = ""):
             "reason": reason,
         }
     )
-    update_closing_time(proposal_id, proposal, before, votes)
+    record_turn(proposal_id, proposal, before, votes)
 
 
 @export(typecheck=True)
@@ -430,6 +430,10 @@ def get_dao() -> dict:
 def summarize(proposal_id: int):
     proposal = proposals[proposal_id]
     closes = closing_time(proposal_id, proposal)
+    turn = turns[proposal_id]
+    ready = None
+    if closes is not None and (turn is None or turn["height"] < block_num):
+        ready = ready_time(proposal, closes)
     return {
         **proposal,
         "id": proposal_id,
@@ -437,10 +441,11 @@ def summarize(proposal_id: int):
         "votes": read_votes(proposal_id),
         "voters": ballot_count[proposal_id],
         "closes_at": closes,
-        "ready_at": None if closes is None else ready_time(proposal, closes),
+        # Both are None while the end of voting can still move with the next block.
+        "ready_at": ready,
         "expires_at": None
-        if closes is None
-        else ready_time(proposal, closes) + datetime.timedelta(seconds=EXECUTION_SECONDS),
+        if ready is None
+        else ready + datetime.timedelta(seconds=EXECUTION_SECONDS),
         "result": results[proposal_id],
     }
 

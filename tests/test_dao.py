@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 import pytest
 from conftest import (
     ALICE,
@@ -297,23 +299,20 @@ def test_a_late_turn_extends_the_vote_once_it_changes_the_result(chain, token_da
     assert token_dao.status(number) == "defeated"
 
 
-def test_an_unchanged_end_is_no_event(chain, token_dao):
-    lock(chain, DAVE, 200)
-    chain.wait()
+def test_only_a_vote_that_turns_the_result_says_so(chain, token_dao):
     number = token_dao.propose()
-    token_dao.vote(number, for_=[BOB])
-    chain.wait(3 * DAY - HOUR)
-    turns = [
-        [
-            name
-            for name, _ in chain.events(
-                token_dao.name, "vote", account, proposal_id=number, choice=choice
-            )
-        ]
-        for account, choice in ((ALICE, "against"), (DAVE, "for"))
+
+    def turn(account, choice):
+        _, *others = chain.events(
+            token_dao.name, "vote", account, proposal_id=number, choice=choice
+        )
+        return others
+
+    assert turn(BOB, "for") == [("ResultTurned", {"proposal_id": number, "result": "passing"})]
+    assert turn(CAROL, "for") == []
+    assert turn(ALICE, "against") == [
+        ("ResultTurned", {"proposal_id": number, "result": "failing"})
     ]
-    assert turns[0] == ["Voted", "VotingEndChanged"]
-    assert turns[1] == ["Voted"]
 
 
 def test_extensions_end_at_twice_the_voting_period(chain):
@@ -358,6 +357,90 @@ def test_a_certain_result_closes_early_only_if_the_rules_say_so(chain, token_dao
     number = quick.propose()
     quick.vote(number, against=[ALICE, BOB])
     assert quick.status(number) == "active"
+
+
+# After a halt the first block still carries the old time. The gap shows in the block after it.
+HALT = 5 * DAY
+
+
+@pytest.mark.parametrize("calls", [0, 1])
+def test_the_delay_is_waited_in_full_when_a_halt_hides_the_early_end(chain, calls):
+    seats = {ALICE: 1, BOB: 1, CAROL: 1}
+    dao = Dao(chain, seats=seats, settings={**SEAT_RULES, "early_close": True})
+    number = dao.propose(*[dao.own("change_profile", name="New")] * calls)
+    for account in (ALICE, BOB):
+        dao.call("vote", account, proposal_id=number, choice="for")
+    waiting = "queued" if calls else "approved"
+    assert dao.status(number) == waiting
+    with pytest.raises(AssertionError, match="Voting is over"):
+        dao.call("vote", CAROL, proposal_id=number, choice="against")
+    assert (dao.get(number)["ready_at"], dao.get(number)["expires_at"]) == (None, None)
+    chain.wait(HALT)
+    known = dao.get(number)
+    resumed = chain.time
+    assert str(known["closes_at"]) == str(resumed)
+    assert str(known["ready_at"]) == str(resumed + timedelta(days=1))
+    assert str(known["expires_at"]) == str(resumed + timedelta(days=15))
+    if calls:
+        chain.wait(DAY - 1)
+        assert dao.status(number) == "queued"
+        with pytest.raises(AssertionError, match="cannot be executed now"):
+            dao.call("execute", proposal_id=number)
+        chain.wait(1)
+        dao.call("execute", proposal_id=number)
+
+
+@pytest.mark.parametrize(
+    ("halt", "left"),
+    [
+        (0, 18 * HOUR),  # A quarter of three days.
+        (DAY, 18 * HOUR),
+        (3 * DAY - 2 * HOUR, 3 * HOUR),  # Never longer than twice the planned time.
+        (HALT, 0),  # Too late to answer, but the delay still starts now.
+    ],
+)
+def test_a_late_turn_counts_from_when_others_can_see_it(chain, token_dao, halt, left):
+    number = token_dao.propose(token_dao.own("change_profile", name="New"))
+    chain.wait(3 * DAY - HOUR)
+    token_dao.call("vote", proposal_id=number, choice="for")
+    assert token_dao.status(number) == "active"
+    assert token_dao.get(number)["ready_at"] is None
+    chain.wait(halt)
+    closes = chain.time + timedelta(seconds=left)
+    assert str(token_dao.get(number)["closes_at"]) == str(closes)
+    if left:
+        chain.wait(left - 1)
+        assert token_dao.status(number) == "active"
+        chain.wait(1)
+    assert token_dao.status(number) == "queued"
+    chain.wait(DAY - 1)
+    assert token_dao.status(number) == "queued"
+    chain.wait(1)
+    assert token_dao.status(number) == "ready"
+
+
+@pytest.mark.parametrize("blocks", [0, 1])
+def test_only_the_guardian_stops_what_a_vote_has_just_decided(chain, blocks):
+    settings = {**SEAT_RULES, "early_close": True}
+    dao = Dao(chain, seats={ALICE: 1, BOB: 1}, settings=settings, guardian=DAVE)
+    number = dao.propose(dao.own("change_profile", name="New"))
+    for account in (ALICE, BOB):
+        dao.call("vote", account, proposal_id=number, choice="for")
+    for _ in range(blocks):
+        chain.wait(HALT)
+    with pytest.raises(AssertionError, match="Only the proposer or the guardian"):
+        dao.call("cancel", ALICE, proposal_id=number)
+    dao.call("cancel", DAVE, proposal_id=number)
+    assert dao.status(number) == "cancelled"
+
+
+def test_an_early_turn_does_not_move_the_end(chain, token_dao):
+    number = token_dao.propose()
+    planned = str(token_dao.get(number)["closes_at"])
+    token_dao.call("vote", proposal_id=number, choice="for")
+    assert str(token_dao.get(number)["closes_at"]) == planned
+    chain.wait()
+    assert str(token_dao.get(number)["closes_at"]) == planned
 
 
 def test_abstentions_leave_fewer_votes_to_fear(chain):
@@ -628,15 +711,16 @@ def test_every_step_of_a_proposal_is_an_event(chain):
         ("Proposed", {"proposal_id": 1, "proposer": ALICE, "title": "Renew"})
     ]
     chain.wait()
-    voted, ended = chain.events(dao.name, "vote", proposal_id=1, choice="for", reason="Yes")
+    voted, turned = chain.events(dao.name, "vote", proposal_id=1, choice="for", reason="Yes")
     assert voted == (
         "Voted",
         {"proposal_id": 1, "voter": ALICE, "choice": "for", "power": 300, "reason": "Yes"},
     )
-    assert ended == (
-        "VotingEndChanged",
-        {"proposal_id": 1, "ends_at": str(chain.environment["now"]), "cause": "decided"},
+    assert turned == (
+        "ResultTurned",
+        {"proposal_id": 1, "result": "certain"},
     )
+    chain.wait()
     chain.wait(DAY)
     rules, guardian, profile, executed = chain.events(dao.name, "execute", BOB, proposal_id=1)
     assert rules[0] == "RulesChanged" and "'delay_seconds': 0" in rules[1]["rules"]

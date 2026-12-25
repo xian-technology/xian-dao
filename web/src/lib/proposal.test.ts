@@ -42,6 +42,10 @@ describe("statusAt", () => {
     expect(statusAt({ ...passed, status: "executed" }, at("2030-01-01"))).toBe("executed");
     expect(statusAt({ ...passed, closesAt: null }, at("2030-01-01"))).toBe("active");
   });
+  it.each(["active", "queued", "approved"] as const)("trusts the chain while the last vote's time is unknown: %s", (status) => {
+    const voted = { ...passed, status, readyAt: null, expiresAt: null };
+    expect(statusAt(voted, at("2030-01-01"))).toBe(status);
+  });
   it("ends as a decision or without approval", () => {
     expect(statusAt({ ...passed, calls: 0 }, at("2027-01-04"))).toBe("approved");
     expect(statusAt(proposal(), at("2027-01-04"))).toBe("defeated");
@@ -61,7 +65,10 @@ test("the verdict says where a proposal stands", () => {
   expect(say(votes("50", "10"), "defeated")).toBe("Not approved: too few votes took part.");
   expect(say(votes("10", "200"), "defeated")).toBe("Not approved: too few votes were for it.");
   expect(say({}, "defeated")).toBe("Not approved: nobody voted.");
+  expect(say({ readyAt: null }, "active", at("2027-01-04T00:00:00Z"))).toBe("No votes yet. The clock starts with the next block.");
   expect(say({}, "queued", at("2027-01-04T12:00:00Z"))).toBe("Approved. It can run in 12 hours.");
+  expect(say({ readyAt: null }, "queued")).toBe("Approved. The wait starts with the next block.");
+  expect(say({ expiresAt: null }, "ready")).toBe("Approved and ready to run.");
   expect(say({}, "ready", at("2027-01-18T00:00:00Z"))).toBe("Approved and ready to run. This expires in 1 day.");
   expect(say({ result: { by: "x", at: null } }, "executed")).toBe("Approved and executed.");
 });
@@ -118,9 +125,12 @@ describe("moment", () => {
   const executed = proposal({ result: { by: "a".repeat(64), at: new Date("2027-01-06T12:00:00Z") } });
   it.each([
     [proposal(), "active", "Ends in 2 days"],
-    [proposal({ closesAt: null }), "active", "Voting starts with the next block"],
+    [proposal({ closesAt: null }), "active", "The clock starts with the next block"],
+    [proposal({ closesAt: new Date(now) }), "active", "The clock starts with the next block"],
     [proposal(), "queued", "Can run in 3 days"],
+    [proposal({ readyAt: null }), "queued", "The wait starts with the next block"],
     [proposal(), "ready", "Expires in 17 days"],
+    [proposal({ expiresAt: null }), "ready", "Can run now"],
     [proposal(), "defeated", dateText(proposal().closesAt!)],
     [executed, "executed", dateText(executed.result!.at!)],
     [proposal({ closesAt: null }), "cancelled", ""]

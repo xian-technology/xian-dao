@@ -8,10 +8,10 @@ import type { Action } from "./types";
 /**
  * Chi added to the simulated cost. The first call in a block that asks for the
  * block's time writes it down, and costs more than a simulation that ran after
- * another such call. A vote can also end or extend the voting period, which a
- * simulation a moment earlier does not show.
+ * another such call. A vote can also turn the result, which a simulation a
+ * moment earlier does not show. Both together cost up to 190 chi.
  */
-export const CHI_MARGIN = 100;
+export const CHI_MARGIN = 250;
 
 export async function send(account: string, call: Action): Promise<void> {
   const client = getClient();

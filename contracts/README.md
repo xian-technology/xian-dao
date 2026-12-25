@@ -48,6 +48,10 @@ keep the rules they started with.
 - **A late turn extends the vote.** If a vote shortly before the end changes the
   result, voting goes on for a quarter of the voting period, at most a day. It never
   lasts longer than twice the planned time.
+- **Waiting starts when others can see the result.** After a halt, the first block can
+  still carry the old time. So the voting time, an extension and the delay after an early
+  end count from the block after the proposal or the deciding vote. If that block comes
+  after the latest end of the vote, voting is over and the delay starts then.
 - **Unlocking takes the votes at once and pays out later.** The waiting time is one
   setting of `con_dao_power`, three days by default. Unlocking more tokens restarts it.
 - **A delegation is a choice, not an amount.** It stays when all tokens are unlocked and
@@ -58,8 +62,13 @@ keep the rules they started with.
 - **At most five open proposals per account,** so nobody can flood a DAO.
 - **Fees for developers** that a DAO contract earns go to its own treasury.
 
-Voting time starts with the block after the proposal. On a network that makes blocks
-only when needed, the clock starts when that block comes.
+`get_proposal` and `list_proposals` return `closes_at`, `ready_at` and `expires_at`. All
+three are `None` in the block of the proposal. In the block of a vote that turned the
+result, `closes_at` is the earliest end, and the other two are `None`.
+
+A DAO reports each step as an event: `Proposed`, `Voted`, `ResultTurned`, `Executed`,
+`Cancelled`, `RulesChanged`, `GuardianChanged` and `ProfileChanged`. `ResultTurned` has
+the `result` `passing`, `failing` or `certain`. A certain result ends the vote.
 
 ## Functions
 
@@ -82,5 +91,6 @@ only for DAOs made by the factory.
 
 `uv run python scripts/measure_chi.py` prints the cost of every action. At the time of
 writing: creating a DAO about 25,000 chi, a proposal 1,800, a vote 1,550 no matter how
-many have voted, locking 830. Add about 100 to a simulated cost: the first transaction
-in a block that asks for the time pays for writing it down.
+many have voted, locking 830. Add 250 to a simulated cost: a vote that turns the result
+costs up to 190 more, and the first transaction in a block that asks for the time pays
+for writing it down.

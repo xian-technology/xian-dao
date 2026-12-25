@@ -154,9 +154,11 @@ class Dao:
         return number
 
     def vote(self, number, **votes):
+        """Vote and move on to the next block, which comes at once on a running chain."""
         for choice, accounts in votes.items():
             for account in accounts:
                 self.call("vote", account, proposal_id=number, choice=choice.strip("_"))
+        self.chain.wait(0)
 
     def get(self, number):
         return self.call("get_proposal", proposal_id=number)

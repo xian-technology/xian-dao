@@ -198,7 +198,7 @@ it("sends a vote with its reason, once a choice is made", async () => {
   expect(await screen.findByText("You voted against")).toBeTruthy();
   expect(wallet.sent).toEqual([{
     contract: "con_club", function: "vote", kwargs: { proposal_id: 1, choice: "against", reason: "Too much" },
-    expectedSender: ALICE, chainId: "xian-test", chiSupplied: 1600
+    expectedSender: ALICE, chainId: "xian-test", chiSupplied: 1750
   }]);
 });
 

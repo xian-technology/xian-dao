@@ -40,7 +40,7 @@ DAO_SOURCE = (
     'descriptions = Hash()\n'
     'actions = Hash()\n'
     'tally = Hash(default_value=0)\n'
-    'closing_times = Hash()\n'
+    'turns = Hash()\n'
     'results = Hash()\n'
     'ballots = Hash()\n'
     'ballot_count = Hash(default_value=0)\n'
@@ -48,7 +48,7 @@ DAO_SOURCE = (
     'open_proposals = Hash()\n'
     "ProposedEvent = LogEvent('Proposed', {'proposal_id': indexed(int), 'proposer': indexed(str), 'title': str})\n"
     "VotedEvent = LogEvent('Voted', {'proposal_id': indexed(int), 'voter': indexed(str), 'choice': indexed(str), 'power': (int, decimal), 'reason': str})\n"
-    "VotingEndChangedEvent = LogEvent('VotingEndChanged', {'proposal_id': indexed(int), 'ends_at': str, 'cause': str})\n"
+    "ResultTurnedEvent = LogEvent('ResultTurned', {'proposal_id': indexed(int), 'result': str})\n"
     "ExecutedEvent = LogEvent('Executed', {'proposal_id': indexed(int), 'by': indexed(str)})\n"
     "CancelledEvent = LogEvent('Cancelled', {'proposal_id': indexed(int), 'by': indexed(str)})\n"
     "RulesChangedEvent = LogEvent('RulesChanged', {'rules': str})\n"
@@ -188,13 +188,23 @@ DAO_SOURCE = (
     '    return proposal\n'
     '\n'
     'def closing_time(proposal_id: int, proposal: dict):\n'
-    '    changed = closing_times[proposal_id]\n'
-    '    if changed is not None:\n'
-    '        return changed\n'
+    '    turn = turns[proposal_id]\n'
+    '    if turn is not None:\n'
+    "        turned = time_checkpoints.get_anchor(height=turn['height'])\n"
+    '        if turned is None:\n'
+    '            turned = now\n'
+    "        if turn['certain']:\n"
+    '            return turned\n'
     "    opened = time_checkpoints.get_anchor(height=proposal['height'])\n"
     '    if opened is None:\n'
     '        return None\n'
-    "    return opened + datetime.timedelta(seconds=proposal['voting_seconds'])\n"
+    "    period = proposal['voting_seconds']\n"
+    '    planned = opened + datetime.timedelta(seconds=period)\n'
+    '    if turn is None:\n'
+    '        return planned\n'
+    '    answered = turned + datetime.timedelta(seconds=min(DAY, period // 4))\n'
+    '    latest = opened + datetime.timedelta(seconds=2 * period)\n'
+    '    return max(planned, turned, min(answered, latest))\n'
     '\n'
     'def is_approved(proposal: dict, votes: dict):\n'
     "    decided = votes['for'] + votes['against']\n"
@@ -229,25 +239,14 @@ DAO_SOURCE = (
     "        return 'ready'\n"
     "    return 'expired'\n"
     '\n'
-    'def move_closing_time(proposal_id: int, closes: Any, cause: str):\n'
-    '    closing_times[proposal_id] = closes\n'
-    "    VotingEndChangedEvent({'proposal_id': proposal_id, 'ends_at': str(closes), 'cause': cause})\n"
-    '\n'
-    'def update_closing_time(proposal_id: int, proposal: dict, before: dict, votes: dict):\n'
-    "    if proposal['early_close'] and is_certain(proposal, votes):\n"
-    "        move_closing_time(proposal_id, now, 'decided')\n"
+    'def record_turn(proposal_id: int, proposal: dict, before: dict, votes: dict):\n'
+    "    certain = proposal['early_close'] and is_certain(proposal, votes)\n"
+    '    passing = is_approved(proposal, votes)\n'
+    '    if passing == is_approved(proposal, before) and (not certain):\n'
     '        return\n'
-    '    if is_approved(proposal, before) == is_approved(proposal, votes):\n'
-    '        return\n'
-    '    closes = closing_time(proposal_id, proposal)\n'
-    '    if closes is None:\n'
-    '        return\n'
-    "    window = min(DAY, proposal['voting_seconds'] // 4)\n"
-    "    opened = time_checkpoints.get_anchor(height=proposal['height'])\n"
-    "    latest = opened + datetime.timedelta(seconds=2 * proposal['voting_seconds'])\n"
-    '    extended = min(now + datetime.timedelta(seconds=window), latest)\n'
-    '    if extended > closes:\n'
-    "        move_closing_time(proposal_id, extended, 'late vote')\n"
+    "    turns[proposal_id] = {'height': time_checkpoints.request_anchor(), 'certain': certain}\n"
+    "    result = 'certain' if certain else 'passing' if passing else 'failing'\n"
+    "    ResultTurnedEvent({'proposal_id': proposal_id, 'result': result})\n"
     '\n'
     '@export(typecheck=True)\n'
     "def vote(proposal_id: int, choice: str, reason: str=''):\n"
@@ -267,7 +266,7 @@ DAO_SOURCE = (
     '    ballot_count[proposal_id] = number\n'
     '    voters[proposal_id, number] = voter\n'
     "    VotedEvent({'proposal_id': proposal_id, 'voter': voter, 'choice': choice, 'power': weight, 'reason': reason})\n"
-    '    update_closing_time(proposal_id, proposal, before, votes)\n'
+    '    record_turn(proposal_id, proposal, before, votes)\n'
     '\n'
     '@export(typecheck=True)\n'
     'def execute(proposal_id: int):\n'
@@ -305,7 +304,11 @@ DAO_SOURCE = (
     'def summarize(proposal_id: int):\n'
     '    proposal = proposals[proposal_id]\n'
     '    closes = closing_time(proposal_id, proposal)\n'
-    "    return {**proposal, 'id': proposal_id, 'status': status_of(proposal_id), 'votes': read_votes(proposal_id), 'voters': ballot_count[proposal_id], 'closes_at': closes, 'ready_at': None if closes is None else ready_time(proposal, closes), 'expires_at': None if closes is None else ready_time(proposal, closes) + datetime.timedelta(seconds=EXECUTION_SECONDS), 'result': results[proposal_id]}\n"
+    '    turn = turns[proposal_id]\n'
+    '    ready = None\n'
+    "    if closes is not None and (turn is None or turn['height'] < block_num):\n"
+    '        ready = ready_time(proposal, closes)\n'
+    "    return {**proposal, 'id': proposal_id, 'status': status_of(proposal_id), 'votes': read_votes(proposal_id), 'voters': ballot_count[proposal_id], 'closes_at': closes, 'ready_at': ready, 'expires_at': None if ready is None else ready + datetime.timedelta(seconds=EXECUTION_SECONDS), 'result': results[proposal_id]}\n"
     '\n'
     '@export(typecheck=True)\n'
     'def get_proposal(proposal_id: int) -> dict:\n'

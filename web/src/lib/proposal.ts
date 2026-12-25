@@ -29,14 +29,17 @@ export function standing({ votes, quorum, approvalPercent }: Proposal): Standing
   };
 }
 
+const FINAL = new Set<Status>(["executed", "cancelled"]);
+
 /**
  * The status at this moment. The chain reports the one of its latest block,
  * which can be old on a network that makes blocks only when needed.
  */
 export function statusAt(proposal: Proposal, now: number): Status {
   const { status, closesAt, readyAt, expiresAt, calls } = proposal;
-  if (status === "executed" || status === "cancelled") return status;
-  if (!closesAt || !readyAt || !expiresAt || now < closesAt.getTime()) return "active";
+  // The next block tells when the vote began or its result turned. Until then only the chain knows.
+  if (FINAL.has(status) || !closesAt || !readyAt || !expiresAt) return status;
+  if (now < closesAt.getTime()) return "active";
   if (!standing(proposal).passing) return "defeated";
   if (calls === 0) return "approved";
   if (now < readyAt.getTime()) return "queued";
@@ -63,20 +66,27 @@ export const CHOICES: { id: Choice; label: string }[] = [
 const leading = ({ passing, hasApproval }: Standing) =>
   passing ? "Passing for now." : hasApproval ? "Most votes are for it, but too few took part." : "Not passing for now.";
 
+const CLOCK_WAITS = "The clock starts with the next block";
+const WAIT_WAITS = "The wait starts with the next block";
+
+/** When voting ends, or null while the chain has not made the block that tells. */
+const knownEnd = ({ closesAt }: Proposal, now: number) => (closesAt && now < closesAt.getTime() ? closesAt : null);
+
 /** One sentence that tells where the proposal stands. */
 export function verdict(proposal: Proposal, status: Status, now: number): string {
-  const { closesAt, readyAt, expiresAt, voters, result } = proposal;
+  const { readyAt, expiresAt, voters, result } = proposal;
   const current = standing(proposal);
   switch (status) {
     case "active": {
-      const left = closesAt ? `Voting ends ${fromNow(closesAt, now)}.` : "The clock starts with the next block.";
+      const end = knownEnd(proposal, now);
+      const left = end ? `Voting ends ${fromNow(end, now)}.` : `${CLOCK_WAITS}.`;
       return voters === 0 ? `No votes yet. ${left}` : `${leading(current)} ${left}`;
     }
     case "defeated":
       return voters === 0 ? "Not approved: nobody voted." : current.hasApproval ? "Not approved: too few votes took part." : "Not approved: too few votes were for it.";
     case "approved": return "Approved. The decision is on record.";
-    case "queued": return `Approved. It can run ${fromNow(readyAt!, now)}.`;
-    case "ready": return `Approved and ready to run. This expires ${fromNow(expiresAt!, now)}.`;
+    case "queued": return `Approved. ${readyAt ? `It can run ${fromNow(readyAt, now)}` : WAIT_WAITS}.`;
+    case "ready": return `Approved and ready to run.${expiresAt ? ` This expires ${fromNow(expiresAt, now)}.` : ""}`;
     case "expired": return "Approved, but nobody executed it in time.";
     case "executed": return result?.at ? `Approved and executed on ${dateText(result.at)}.` : "Approved and executed.";
     case "cancelled": return "Cancelled before it could run.";
@@ -86,9 +96,12 @@ export function verdict(proposal: Proposal, status: Status, now: number): string
 /** The next moment that matters for a proposal, or when it ended. */
 export function moment(proposal: Proposal, status: Status, now: number): string {
   const { closesAt, readyAt, expiresAt, result } = proposal;
-  if (status === "active") return closesAt ? `Ends ${fromNow(closesAt, now)}` : "Voting starts with the next block";
-  if (status === "queued") return `Can run ${fromNow(readyAt!, now)}`;
-  if (status === "ready") return `Expires ${fromNow(expiresAt!, now)}`;
+  if (status === "active") {
+    const end = knownEnd(proposal, now);
+    return end ? `Ends ${fromNow(end, now)}` : CLOCK_WAITS;
+  }
+  if (status === "queued") return readyAt ? `Can run ${fromNow(readyAt, now)}` : WAIT_WAITS;
+  if (status === "ready") return expiresAt ? `Expires ${fromNow(expiresAt, now)}` : "Can run now";
   const ended = result?.at ?? closesAt;
   return ended ? dateText(ended) : "";
 }

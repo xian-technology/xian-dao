@@ -104,7 +104,7 @@ def main():
             if number in (1, 2, 12):
                 measure(
                     chain,
-                    f"vote number {number}",
+                    f"vote number {number}{' turns the result' * (number == 12)}",
                     "con_a",
                     "vote",
                     voter,
@@ -113,6 +113,7 @@ def main():
                 )
             else:
                 chain.call("con_a", "vote", voter, proposal_id=1, choice="for")
+            chain.wait(0)
         measure(
             chain,
             "vote that changes nothing else",
