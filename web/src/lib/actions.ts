@@ -65,7 +65,7 @@ export function ruleText(key: string, value: unknown): string {
     case "quorum_votes": return `The quorum is at least ${format(readAmount(value))} votes`;
     case "approval_percent": return `Approval takes ${readAmount(value)}%`;
     case "proposal_votes": return `Making a proposal takes ${format(readAmount(value))} votes`;
-    case "early_close": return value ? "Voting ends once the result is certain" : "Voting always lasts the full time";
+    case "early_close": return value ? "Voting ends once approval is certain" : "Voting always lasts the full time";
     default: return `${key}: ${showValue(value)}`;
   }
 }

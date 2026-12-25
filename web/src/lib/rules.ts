@@ -41,7 +41,7 @@ export const PRESETS: Preset[] = [
   {
     id: "team",
     name: "Small team",
-    summary: "Closes as soon as the result is certain. For people who know each other.",
+    summary: "Closes as soon as approval is certain. For people who know each other.",
     rules: { votingSeconds: 3 * DAY, delaySeconds: 12 * HOUR, quorumPercent: "50", approvalPercent: "50", earlyClose: true }
   }
 ];
@@ -59,7 +59,7 @@ export function explainRules(rules: Rules, unit: string): string[] {
     rules.proposalVotes === "0"
       ? "Every member can make a proposal."
       : `Making a proposal takes ${format(rules.proposalVotes)} ${unit}.`,
-    `Voting lasts ${duration(rules.votingSeconds)}${rules.earlyClose ? ", or until the result is certain" : ""}.`,
+    `Voting lasts ${duration(rules.votingSeconds)}${rules.earlyClose ? ", or until approval is certain" : ""}.`,
     `A proposal passes when ${majority(rules.approvalPercent)} of the votes for and against are for it, and ${quorum}.`,
     rules.delaySeconds === 0
       ? "Approved proposals can run at once."

@@ -31,7 +31,7 @@ in `../xian-configs`.
 | `quorum_votes` | above 0, token DAOs only | The quorum is never lower than this |
 | `approval_percent` | 50 to 100 | Share of for among for and against. For must always be more than against. |
 | `proposal_votes` | 0 or more, token DAOs only | Votes needed to make a proposal |
-| `early_close` | yes or no | End once the votes still missing cannot change the result |
+| `early_close` | yes or no | End once the votes still missing cannot stop the approval; a certain defeat stays open |
 
 Rules, profile and guardian change only through an approved proposal. Open proposals
 keep the rules they started with.

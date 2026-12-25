@@ -59,7 +59,7 @@ group("ruleText", () => {
     ["quorum_votes", { __fixed__: "1500" }, "The quorum is at least 1,500 votes"],
     ["approval_percent", 66, "Approval takes 66%"],
     ["proposal_votes", 10, "Making a proposal takes 10 votes"],
-    ["early_close", true, "Voting ends once the result is certain"],
+    ["early_close", true, "Voting ends once approval is certain"],
     ["early_close", false, "Voting always lasts the full time"],
     ["owner", [1, 2n], "owner: [1,\"2\"]"]
   ])("puts %s into words", (key, value, words) => {

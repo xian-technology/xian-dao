@@ -58,7 +58,7 @@ export function RuleEditor({ fields, onChange, seats, unit }: {
       </div>
       <label className="check">
         <input type="checkbox" checked={fields.earlyClose} onChange={(event) => set({ earlyClose: event.target.checked })} />
-        <span><b>End the vote once the result is certain</b><br /><span className="hint">When nobody who still has to vote could change it.</span></span>
+        <span><b>End the vote once approval is certain</b><br /><span className="hint">When the votes still missing could not stop it. A certain defeat stays open.</span></span>
       </label>
     </div>
   );

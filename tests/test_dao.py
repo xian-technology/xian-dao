@@ -354,6 +354,10 @@ def test_a_certain_result_closes_early_only_if_the_rules_say_so(chain, token_dao
     assert quick.status(number) == "queued"
     with pytest.raises(AssertionError, match="Voting is over"):
         quick.vote(number, against=[CAROL])
+    # Only an approval ends the vote early, not a defeat nobody can avert.
+    number = quick.propose()
+    quick.vote(number, against=[ALICE, BOB])
+    assert quick.status(number) == "active"
 
 
 def test_abstentions_leave_fewer_votes_to_fear(chain):
