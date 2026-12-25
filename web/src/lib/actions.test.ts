@@ -79,6 +79,23 @@ group("details of an action", () => {
     expect(describe(dao, own("propose", { name: "Lake" }))).toEqual({ kind: "call", parts: ["Call con_club.propose"] });
     expect(describe(dao, own("change_rules", { settings: {}, more: 1 })).kind).toBe("call");
   });
+  // The contract stores any dictionary as kwargs, so a proposal can hold values its calls refuse.
+  it.each([
+    [own("change_rules", { settings: null })],
+    [own("change_rules", { settings: [] })],
+    [own("change_rules", { settings: "all" })],
+    [{ ...pay("currency", BOB, "1"), kwargs: { amount: "1000", to: BOB } }],
+    [{ ...setSeats(dao, BOB, 1), kwargs: { account: BOB, seats: "two" } }],
+    [{ ...setSeats(dao, BOB, 1), kwargs: { account: 5, seats: 2 } }],
+    [{ ...setSeats(dao, BOB, 1), function: "lock" }]
+  ])("shows what it cannot read as the plain call: %j", (action) => {
+    expect(describe(dao, action)).toEqual({ kind: "call", parts: [`Call ${action.contract}.${action.function}`] });
+  });
+  it.each(["voting_seconds", "delay_seconds", "quorum_percent", "quorum_votes", "approval_percent", "proposal_votes"])(
+    "shows an unusable %s as it is", (key) => {
+      expect(ruleText(key, "soon")).toBe(`${key}: soon`);
+    }
+  );
   it("counts votes in words", () => {
     expect(parts(setSeats(dao, BOB, 1))).toEqual(["Give ", { account: BOB }, " 1 vote"]);
     expect(parts(setSeats(dao, BOB, 2))).toEqual(["Give ", { account: BOB }, " 2 votes"]);
