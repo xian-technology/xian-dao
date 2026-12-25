@@ -16,19 +16,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out xian-dao
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           path: xian-dao
 
       - name: Check out xian-js
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ github.repository_owner }}/xian-js
           ref: 112575861818bc8d1af925f21765945a16bba7af
           path: xian-js
 
       - name: Set up Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: "24"
           cache: npm
@@ -60,33 +60,33 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out xian-dao
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           path: xian-dao
 
       - name: Check out xian-contracting
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ github.repository_owner }}/xian-contracting
           ref: 5b327b811e5c262f4aee3068bc60b4369255fcb5
           path: xian-contracting
 
       - name: Check out xian-configs
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ github.repository_owner }}/xian-configs
           ref: de3dd7a3fa3ad3469b987fef1d4de345315ac2fc
           path: xian-configs
 
       - name: Check out xian-py
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ github.repository_owner }}/xian-py
           ref: e386288da6a3accc0b8269a7b2cc0d49a0b78b1c
           path: xian-py
 
       - name: Set up Python 3.14
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.14"
 
@@ -94,7 +94,7 @@ jobs:
         run: python -m pip install uv
 
       - name: Set up Rust for the native VM
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@fb72c7dba8678c49f2203198a77b99871dcab9f6 # 1.100.0
 
       - name: Sync Python dependencies
         working-directory: xian-dao
