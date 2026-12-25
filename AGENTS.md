@@ -14,5 +14,5 @@
 
 ## In This Repo
 - `contracts/con_dao_factory.py` and the hashes in `contract-bundle.json` are generated. Run `uv run python scripts/build_factory.py` after changing a contract or `scripts/factory_template.py`.
-- `contracts/con_dao.py` decides results; `src/lib/proposal.ts` shows them. Change both together, with the same test cases.
+- `contracts/con_dao.py` decides results; `web/src/lib/proposal.ts` shows them. Change both together, with the same test cases.
 - No owner, upgrade function or fee belongs in the contracts.

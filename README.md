@@ -13,10 +13,11 @@ no upgrade function and no fee.
 Website, against a node on this computer:
 
 ```bash
+cd web
 npm install
 npm run dev      # http://localhost:5190
 npm test
-npm run build    # static files in dist/
+npm run build    # static files in web/dist/
 ```
 
 The packages of `../xian-js` must be built first (`npm ci && npm run build` there).
@@ -85,7 +86,7 @@ Xian browser wallet or, through WalletConnect, in a wallet on a phone.
 | `VITE_DAO_POWER` | `con_dao_power` | Name of the contract that counts votes |
 | `VITE_WALLETCONNECT_PROJECT_ID` | the project of this site | Empty turns WalletConnect off |
 
-`dist/` is a single-page app: the web server has to answer unknown paths with
+`web/dist/` is a single-page app: the web server has to answer unknown paths with
 `index.html`.
 
 ## Limits
@@ -100,6 +101,6 @@ Xian browser wallet or, through WalletConnect, in a wallet on a phone.
 
 - [contracts](contracts/README.md): the three contracts
 - [scripts](scripts/README.md): build, install, demo data and costs
-- [src](src/README.md): the website
+- [web](web/src/README.md): the website. All `npm` commands run in `web/`.
 - [tests](tests/README.md): contract tests
 - [contract-bundle.json](contract-bundle.json): the contracts with their hashes, for other tools
