@@ -1,45 +1,18 @@
 # xian-dao
 
-`xian-dao` lets a group hold funds together and decide by vote what happens with
-them. It contains the contracts and the website for them.
+[![CI](https://github.com/xian-technology/xian-dao/actions/workflows/validate.yml/badge.svg)](https://github.com/xian-technology/xian-dao/actions/workflows/validate.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-A DAO on Xian is one contract. Its account is the treasury. A proposal is a list
-of contract calls, such as a payment. When members approve it, the DAO makes those
-calls itself. Nobody else can move its funds or change its rules: there is no owner,
-no upgrade function and no fee.
+`xian-dao` lets a group hold funds together and decide by vote what happens with them.
+It contains the contracts and the website.
 
-## Quick Start
+A DAO on Xian is one contract, and the contract's account is the treasury. A proposal is
+a list of contract calls, such as a payment. When members approve it, the DAO makes those
+calls itself. Nobody else can move its funds or change its rules: there is no owner, no
+upgrade function and no fee. The [DAO guide](https://docs.xian.technology/products/dao)
+explains it for members.
 
-Website, against a node on this computer:
-
-```bash
-cd web
-npm install
-npm run dev      # http://localhost:5190
-npm test
-npm run build    # static files in web/dist/
-```
-
-The packages of `../xian-js` must be built first (`npm ci && npm run build` there).
-
-Contracts:
-
-```bash
-uv sync --group dev
-uv run pytest -q
-```
-
-Networks started from `xian-configs` have both shared contracts in their genesis block.
-Install them on a chain that lacks them:
-
-```bash
-export XIAN_WALLET_PRIVATE_KEY=...   # pays for it, and gets no rights over the contracts
-uv run --group deploy python scripts/deploy.py --node-url http://127.0.0.1:26657
-```
-
-[scripts](scripts/README.md) also describes how to fill a local network with demo data.
-
-## How It Works
+## Overview
 
 ```mermaid
 flowchart LR
@@ -51,56 +24,133 @@ flowchart LR
   DAO -->|approved calls| Any["tokens and other contracts"]
 ```
 
-1. **Votes.** A DAO votes with a token or with seats. With a token, one locked token
-   is one vote. With seats, each member on a list has a number of votes. Votes can
-   be delegated.
-2. **Proposal.** It has a title, an optional reason and up to ten calls. Votes count
-   as they stood in the block before it, so tokens bought or borrowed later do not.
+1. **Votes.** A DAO votes with a token or with seats. With a token, one locked token is
+   one vote. With seats, each member on a list has a number of votes. Votes can be
+   delegated.
+2. **Proposal.** It has a title, an optional reason and up to ten calls. Votes count as
+   they stood in the block before it, so tokens bought or borrowed later do not.
 3. **Vote.** For, against or abstain, once and final, with an optional public reason.
-4. **Waiting time.** An approved proposal with calls waits before it can run, so
-   members can react.
+4. **Waiting time.** An approved proposal with calls waits before it can run, so members
+   can react.
 5. **Execution.** Anyone can run it within 14 days. All calls happen or none.
 
-The full rules and the reasons for them are in [contracts](contracts/README.md).
+[contracts/README.md](contracts/README.md) has the full rules and the reasons for them.
+
+## Status
+
+The contracts have not been audited by an outside party. Some properties are fixed by
+design or depend on the node:
+
+- The token of a DAO, and whether it votes by token or by seats, cannot change.
+- Tokens that charge a fee on transfer cannot be locked for votes.
+- A node without an index (BDS) cannot list every token a treasury holds. The site says so
+  and shows XIAN and the DAO's own token.
+
+## Quick Start
+
+You need Node.js and a built checkout of
+[`xian-js`](https://github.com/xian-technology/xian-js) for the website. The contracts need
+Python 3.14, [`uv`](https://docs.astral.sh/uv/), and sibling checkouts of
+[`xian-contracting`](https://github.com/xian-technology/xian-contracting),
+[`xian-configs`](https://github.com/xian-technology/xian-configs) and
+[`xian-py`](https://github.com/xian-technology/xian-py).
+
+Run the website against a node on this computer:
+
+```bash
+cd web
+npm install
+npm run dev      # http://localhost:5190
+```
+
+Test the contracts:
+
+```bash
+uv sync --group dev
+uv run pytest -q
+```
+
+[scripts/README.md](scripts/README.md) shows how to start a disposable network and fill it
+with demo DAOs.
+
+## Installing the Contracts
+
+Networks created with [`xian-configs`](https://github.com/xian-technology/xian-configs)
+have both shared contracts in their genesis block. Install them on a chain that lacks
+them:
+
+```bash
+export XIAN_WALLET_PRIVATE_KEY=...   # pays for it, and gets no rights over the contracts
+uv run --group deploy python scripts/deploy.py --node-url http://127.0.0.1:26657
+```
 
 ## Website
 
 - **Home** shows the open votes of all DAOs and the list of DAOs.
 - **A DAO** shows its treasury, open votes, members and rules, and what the connected
   account can do with its votes.
-- **A proposal** states its result in one sentence, says in words what each call does,
-  and tries every call against the current chain, so voters see if it would fail.
-- **New proposal** has forms for payments, rules, seats, the profile and the guardian,
-  and one for any other contract call.
+- **A proposal** states its result in one sentence, says in words what each call does, and
+  tries every call against the current chain, so voters see if it would fail.
+- **New proposal** has forms for payments, rules, seats, the profile and the guardian, and
+  one for any other contract call.
 - **Create a DAO** explains the chosen rules in words and warns about risky ones.
 
-Everything can be read without a wallet. Votes and proposals are confirmed in the
-Xian browser wallet or, through WalletConnect, in a wallet on a phone.
+Everything can be read without a wallet. Votes and proposals are confirmed in the Xian
+browser wallet or, through WalletConnect, in a wallet on a phone.
+
+`npm run build` writes static files to `web/dist/`. It is a single-page app, so the web
+server has to answer unknown paths with `index.html`.
 
 ## Configuration
 
+The website reads these variables when it is built:
+
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `VITE_XIAN_RPC_URL` | `http://127.0.0.1:26657` | The node the site reads. Visitors can choose another one in the footer. |
-| `VITE_DAO_FACTORY` | `con_dao_factory` | Name of the factory contract |
-| `VITE_DAO_POWER` | `con_dao_power` | Name of the contract that counts votes |
-| `VITE_WALLETCONNECT_PROJECT_ID` | the project of this site | Empty turns WalletConnect off |
+| `VITE_XIAN_RPC_URL` | `http://127.0.0.1:26657` | the node the site reads; visitors can choose another one in the footer |
+| `VITE_DAO_FACTORY` | `con_dao_factory` | name of the factory contract |
+| `VITE_DAO_POWER` | `con_dao_power` | name of the contract that counts votes |
+| `VITE_WALLETCONNECT_PROJECT_ID` | the project of this site | empty turns WalletConnect off |
 
-`web/dist/` is a single-page app: the web server has to answer unknown paths with
-`index.html`.
+## Principles
 
-## Limits
+- **The members are the only authority.** Rules, profile and guardian change only through
+  an approved proposal. A guardian is optional and can only cancel.
+- **Votes cannot be borrowed.** They count as of the block before the proposal.
+- **Locked tokens are not in the treasury.** No DAO can touch them.
+- **Words must match the call.** The site describes a call in words only if it knows it
+  exactly, and shows every other call as it is.
 
-- The contracts have not been audited by an outside party.
-- The token of a DAO, and whether it votes by token or by seats, cannot change.
-- Tokens that charge a fee on transfer cannot be locked for votes.
-- A node without an index (BDS) cannot list every token a treasury holds. The site
-  says so and shows XIAN and the DAO's own token.
+## Key Directories
 
-## Repository Layout
+- `contracts/` — the three contracts; `con_dao_factory.py` is generated
+- `contract-bundle.json` — the contracts with their hashes, for other tools
+- `scripts/` — build, install, demo data and costs
+- `web/` — the website; run all `npm` commands here
+- `tests/` — contract tests
 
-- [contracts](contracts/README.md): the three contracts
-- [scripts](scripts/README.md): build, install, demo data and costs
-- [web](web/src/README.md): the website. All `npm` commands run in `web/`.
-- [tests](tests/README.md): contract tests
-- [contract-bundle.json](contract-bundle.json): the contracts with their hashes, for other tools
+## Validation
+
+```bash
+uv sync --group dev
+uv run ruff check .
+uv run python scripts/build_factory.py --check
+uv run pytest -q
+( cd web && npm install && npm test && npm run build )
+```
+
+After a change to a contract, run `uv run python scripts/build_factory.py` to rebuild the
+factory and the hashes.
+
+## Related Docs
+
+- [AGENTS.md](AGENTS.md) — guidance for AI agents and contributors
+- [contracts/README.md](contracts/README.md) — rules, functions, costs and the reasons behind them
+- [scripts/README.md](scripts/README.md) — build, install and demo data
+- [web/src/README.md](web/src/README.md) — structure of the website
+- [tests/README.md](tests/README.md) — what the tests cover
+- [DAOs on the docs site](https://docs.xian.technology/products/dao) — guide for members
+
+## License
+
+MIT, see [LICENSE](LICENSE).
