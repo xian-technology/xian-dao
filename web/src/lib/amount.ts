@@ -1,6 +1,6 @@
 /** Exact amounts. The chain counts with 30 decimals, so amounts stay text until they are drawn. */
 
-import { fixed, fixedValueText } from "@xian-tech/client";
+import { fixed, fixedValueText, NO_COMMAS } from "@xian-tech/client";
 
 /** Canonical decimal text, such as "1200" or "0.25". */
 export type Amount = string;
@@ -25,7 +25,7 @@ export function parseAmount(text: string): Amount | null {
 
 /** Why the text is no usable amount, or null when it is one. */
 export function amountProblem(text: string, available?: Amount): string | null {
-  if (text.includes(",")) return "Use a point for decimals, like 1.5, and no commas.";
+  if (text.includes(",")) return NO_COMMAS;
   const amount = parseAmount(text);
   if (amount === null) return "Enter an amount above 0.";
   return available !== undefined && compare(amount, available) > 0

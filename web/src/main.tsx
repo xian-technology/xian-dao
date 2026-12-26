@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { typeCommasAsPoints } from "@xian-tech/client";
 import { enableWalletConnect, ToastProvider, WalletProvider } from "@xian-tech/web-kit";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -18,6 +19,8 @@ enableWalletConnect({
   network: getClient,
   walletUrl: WALLET_DOCS
 });
+
+typeCommasAsPoints(document);
 
 const router = createBrowserRouter(routes);
 const queries = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 3_000 } } });
