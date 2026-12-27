@@ -1,7 +1,7 @@
 /** Everything the site reads from the chain, turned into the types of this app. */
 
 import { XianClient } from "@xian-tech/client";
-import { createXianRpcStore, maybeDate } from "@xian-tech/web-kit";
+import { createXianRpcStore, displayName, maybeDate } from "@xian-tech/web-kit";
 
 import { add, readAmount, type Amount } from "./amount";
 import type {
@@ -140,11 +140,8 @@ export interface OpenedDao extends Dao {
 /** Null when there is no such DAO. A node that does not answer is an error instead. */
 export async function openDao(contract: string): Promise<OpenedDao | null> {
   if (!/^con_[a-z0-9_]+$/.test(contract)) return null;
-  const methods = await getClient().getContractMethods(contract).catch(() => []);
-  if (!methods.some(({ name }) => name === "get_dao")) {
-    await getClient().getChainId(); // Tells a missing contract from a missing node.
-    return null;
-  }
+  const methods = await getClient().getContractMethods(contract);
+  if (!methods.some(({ name }) => name === "get_dao")) return null;
   const [raw, creation] = await Promise.all([
     view(contract, "get_dao"),
     view(FACTORY, "get_creation", { contract })
@@ -206,14 +203,14 @@ export async function getToken(contract: string): Promise<Token> {
   const native = contract === NATIVE;
   return {
     contract,
-    name: name || (native ? "Xian" : contract),
-    symbol: symbol || (native ? "XIAN" : contract)
+    name: displayName(name ?? "") || (native ? "Xian" : contract),
+    symbol: displayName(symbol ?? "", 16) || (native ? "XIAN" : contract)
   };
 }
 
 /** Whether the contract has the functions the DAO needs from a token. */
 export async function isToken(contract: string): Promise<boolean> {
-  const methods = await getClient().getContractMethods(contract).catch(() => []);
+  const methods = await getClient().getContractMethods(contract);
   const names = new Set(methods.map(({ name }) => name));
   return ["transfer", "transfer_from", "balance_of", "approve"].every((name) => names.has(name));
 }

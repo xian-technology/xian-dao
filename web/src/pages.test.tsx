@@ -34,8 +34,7 @@ vi.mock("@xian-tech/client", async (original) => ({
       return node.answers[name];
     }
     async getContractMethods(contract: string) {
-      if (!node.contracts[contract]) throw new Error("unknown contract");
-      return node.contracts[contract].map((name) => ({ name, arguments: [] }));
+      return (node.contracts[contract] ?? []).map((name) => ({ name, arguments: [] }));
     }
     async getContractSource(contract: string) { return node.contracts[contract] ? "source" : null; }
     async getChainId() { return "xian-test"; }
