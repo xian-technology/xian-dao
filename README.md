@@ -100,7 +100,10 @@ Everything can be read without a wallet. Votes and proposals are confirmed in th
 browser wallet or, through WalletConnect, in a wallet on a phone.
 
 `npm run build` writes static files to `web/dist/`. It is a single-page app, so the web
-server has to answer unknown paths with `index.html`.
+server has to answer unknown paths with `index.html`. Send the security headers with every
+page, so that it runs only its own scripts and no other site can put it into a frame.
+Netlify and Cloudflare Pages read them from `web/dist/_headers`; for nginx, include
+`web/nginx.conf` in the `server` block.
 
 ## Configuration
 
