@@ -1,8 +1,8 @@
-import { ConnectionClosedError, sendCall } from "@xian-tech/web-kit";
+import { ConnectionClosedError, sendCall, UnconfirmedError } from "@xian-tech/web-kit";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import { getClient } from "./chain";
-import { CHI_MARGIN, explain, send } from "./send";
+import { CHI_MARGIN, ending, explain, send } from "./send";
 
 vi.mock("@xian-tech/web-kit", async (load) => ({ ...(await load<object>()), sendCall: vi.fn() }));
 
@@ -39,7 +39,7 @@ test("a transaction that failed on chain is an error", async () => {
 test("errors read as sentences", () => {
   expect(explain(new Error("AssertionError: Voting is over."))).toBe("Voting is over.");
   expect(explain(new Error("AssertionError('Voting period is outside its limits.')"))).toBe("Voting period is outside its limits.");
-  expect(explain(new Error("user rejected the request"))).toBe("You declined the request in your wallet.");
+  expect(explain(new Error("user rejected the request"))).toBe("You declined this in your wallet.");
   expect(explain(new TypeError("Failed to fetch"))).toMatch(/node does not answer/);
   expect(explain(new Error("request failed for http://127.0.0.1:1/status"))).toMatch(/node does not answer/);
   expect(explain("plain")).toBe("plain");
@@ -47,4 +47,20 @@ test("errors read as sentences", () => {
 
 test("closing the wallet dialog is no error to report", () => {
   expect(explain(new ConnectionClosedError())).toBeNull();
+});
+
+test("a transaction that may have run is not called a failure", () => {
+  const unanswered = new UnconfirmedError("The transaction may have been sent. The wallet reported: Failed to fetch");
+  expect(ending(unanswered)).toMatchObject({ kind: "warning", title: "Not confirmed yet", message: unanswered.message });
+});
+
+test("a transaction that no block has yet is not called a failure", async () => {
+  vi.mocked(sendCall).mockResolvedValue({ submitted: true, admission: "accepted", finalized: false } as never);
+  const pending = await send("me", call).catch((error: unknown) => error);
+  expect(ending(pending)).toMatchObject({ kind: "warning", message: expect.stringMatching(/was sent/) });
+});
+
+test("a real failure and a closed dialog", () => {
+  expect(ending(new Error("Voting is over."))).toMatchObject({ kind: "error", title: "That did not work", message: "Voting is over." });
+  expect(ending(new ConnectionClosedError())).toBeNull();
 });

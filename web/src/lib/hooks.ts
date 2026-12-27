@@ -3,7 +3,7 @@ import { useInfiniteQuery, useQuery, useQueryClient, type UseQueryOptions } from
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import * as chain from "./chain";
-import { explain, send } from "./send";
+import { ending, send } from "./send";
 import type { Action, Dao } from "./types";
 
 const useRpcEpoch = createUseRpcEpoch(chain);
@@ -113,8 +113,8 @@ export function useSend() {
       toasts.push({ kind: "success", title: done });
       return true;
     } catch (error) {
-      const message = explain(error);
-      if (message) toasts.push({ kind: "error", title: "That did not work", message, autoDismissMs: 12_000 });
+      const notice = ending(error);
+      if (notice) toasts.push(notice);
       return false;
     } finally {
       setBusy(null);

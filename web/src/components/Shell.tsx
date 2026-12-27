@@ -182,7 +182,7 @@ function Toasts() {
     <div className="toasts" role="status" aria-live="polite">
       {toasts.map(({ id, kind, title, message }) => (
         <div key={id} className="toast">
-          {kind === "error" ? <AlertTriangle size={19} aria-hidden="true" /> : <CheckCircle2 size={19} aria-hidden="true" />}
+          {kind === "error" || kind === "warning" ? <AlertTriangle size={19} aria-hidden="true" /> : <CheckCircle2 size={19} aria-hidden="true" />}
           <div><b>{title}</b>{message && <p>{message}</p>}</div>
           <button type="button" className="icon-button" onClick={() => dismiss(id)} aria-label="Dismiss"><X size={16} /></button>
         </div>

@@ -207,7 +207,7 @@ it("keeps the vote open when the wallet declines", async () => {
   open("/dao/con_club/proposals/1");
   fireEvent.click(await screen.findByRole("radio", { name: "For" }));
   fireEvent.click(screen.getByRole("button", { name: "Vote for" }));
-  expect(await screen.findByText("You declined the request in your wallet.")).toBeTruthy();
+  expect(await screen.findByText("You declined this in your wallet.")).toBeTruthy();
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Vote for" }).disabled).toBe(false);
 });
 

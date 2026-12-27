@@ -1,6 +1,8 @@
 /** Sending a transaction through the wallet, and saying plainly how it ended. */
 
-import { assertSendCallSucceeded, ConnectionClosedError, sendCall } from "@xian-tech/web-kit";
+import {
+  assertSendCallSucceeded, ConnectionClosedError, failureNotice, sendCall, UnconfirmedError, walletFailure, type Toast
+} from "@xian-tech/web-kit";
 
 import { getClient } from "./chain";
 import type { Action } from "./types";
@@ -29,8 +31,6 @@ export async function send(account: string, call: Action): Promise<void> {
 }
 
 const PLAIN: [RegExp, string][] = [
-  [/user rejected|declined/i, "You declined the request in your wallet."],
-  [/wallet is locked/i, "Your wallet is locked. Open it, unlock it and try again."],
   [/failed to fetch|request failed|network ?error|transport/i, "The Xian node does not answer. Check your connection and try again."],
   [/insufficient|not enough|balance too low/i, "There are not enough tokens for this."]
 ];
@@ -38,7 +38,14 @@ const PLAIN: [RegExp, string][] = [
 /** An error in words for the person at the screen, or null when they closed the wallet dialog. */
 export function explain(error: unknown): string | null {
   if (error instanceof ConnectionClosedError) return null;
-  const message = error instanceof Error ? error.message : String(error);
+  const { message } = walletFailure(error);
   const known = PLAIN.find(([pattern]) => pattern.test(message));
   return known ? known[1] : message.replace(/^(\w*(Error|Exception)\s*:?\s*)+/, "").replace(/^['"(]+|['")]+$/g, "");
+}
+
+/** What to tell about a transaction that did not succeed, or null when there is nothing to tell. */
+export function ending(error: unknown): Omit<Toast, "id"> | null {
+  if (error instanceof UnconfirmedError) return failureNotice(error, "");
+  const message = explain(error);
+  return message ? failureNotice(message, "That did not work") : null;
 }
