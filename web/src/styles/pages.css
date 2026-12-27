@@ -96,7 +96,7 @@ a.cell:focus-visible { outline-offset: -4px }
 
 .table { width: 100%; border-collapse: collapse; font-size: 15px }
 .table th { text-align: left; font-size: 14px; font-weight: 500; color: var(--muted); padding: 0 16px 12px 0; border-bottom: 1px solid var(--line) }
-.table td { padding: 15px 16px 15px 0; border-bottom: 1px solid var(--line); vertical-align: middle }
+.table td { overflow-wrap: anywhere; padding: 15px 16px 15px 0; border-bottom: 1px solid var(--line); vertical-align: middle }
 .table :is(th, td):last-child { padding-right: 0 }
 .table .right { text-align: right; font-variant-numeric: tabular-nums }
 .power-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden }
@@ -227,6 +227,7 @@ a.cell:focus-visible { outline-offset: -4px }
   .steps li.done i { display: none }
   .verdict { padding: 22px }
   .legend { gap: 10px } .legend dd { font-size: 17px }
+  .action > .checked { grid-column: 2 / -1; max-width: none }
   .table .wide-only { display: none }
 }
 

@@ -120,7 +120,8 @@ function DaoCell({ dao, open }: { dao: ListedDao; open: number }) {
     <Link className="cell dao-cell" to={`/dao/${dao.contract}`} viewTransition>
       <span className={open ? "status active" : "status"}>{open ? `${open} open ${open === 1 ? "vote" : "votes"}` : "No open votes"}</span>
       <h3 className="title">{dao.name}</h3>
-      <p>{dao.purpose || dao.contract}</p>
+      <p>{dao.purpose}</p>
+      <code className="small muted">{dao.contract}</code>
       <dl>
         <div><dt>Votes</dt><dd>{headline(dao.totalPower)}{dao.token && ` ${token.data?.symbol ?? ""}`}</dd></div>
         <div><dt>Proposals</dt><dd>{dao.proposals}</dd></div>
