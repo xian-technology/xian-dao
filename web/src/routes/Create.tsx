@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { AddressField, ProfileFields } from "../components/DraftEditor";
-import { Notice, SendButton, TextField } from "../components/parts";
+import { NoAudit, Notice, SendButton, TextField } from "../components/parts";
 import { RuleEditor } from "../components/RuleEditor";
 import { contractName, isContractName } from "../lib/address";
 import { FACTORY, contractExists, getSupply, getToken, isToken } from "../lib/chain";
@@ -109,6 +109,7 @@ export default function Create() {
         </form>
         <aside>
           <Summary fields={ready} rules={rulesFit ? final : null} symbol={token.symbol} problems={problems}>
+            <NoAudit />
             <SendButton className="button wide" waiting={busy === "create"} disabled={account !== null && problems.length > 0} onClick={() => (account ? void create() : void run("connect", [], "Wallet connected"))}>Create the DAO</SendButton>
           </Summary>
         </aside>

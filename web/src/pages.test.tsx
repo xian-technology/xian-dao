@@ -296,6 +296,11 @@ it("creates a DAO from its name and token, with minimums that fit the supply", a
   expect(kwargs.settings).toMatchObject({ quorum_votes: { __fixed__: "10000" }, proposal_votes: { __fixed__: "1000" } });
 });
 
+it.each(["/", "/create"])("says on %s that nobody audited the contracts and who can fix them", async (path) => {
+  open(path);
+  expect((await screen.findByText(/No independent expert has audited/)).textContent).toContain("only a vote of the network's validators can fix");
+});
+
 it("does not offer a contract name that is taken", async () => {
   wallet.account = ALICE;
   open("/create");

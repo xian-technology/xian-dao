@@ -76,6 +76,13 @@ export function Notice({ alert = false, children }: { alert?: boolean; children:
   );
 }
 
+/** What everybody should know before they trust a DAO with money. */
+export const NoAudit = () => (
+  <Notice>
+    No independent expert has audited these contracts. If they contain a mistake, only a vote of the network's validators can fix it.
+  </Notice>
+);
+
 /** What stands where there is nothing to show. `page` when that is all the page says. */
 export function Empty({ title, page = false, children, actions }: { title: string; page?: boolean; children?: ReactNode; actions?: ReactNode }) {
   const Heading = page ? "h1" : "h2";

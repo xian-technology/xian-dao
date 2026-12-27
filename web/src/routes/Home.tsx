@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { HeroArt } from "../components/HeroArt";
-import { Empty, Loading } from "../components/parts";
+import { Empty, Loading, NoAudit } from "../components/parts";
 import { More, ProposalRow } from "../components/ProposalRow";
 import { isContractName } from "../lib/address";
 import { headline } from "../lib/amount";
@@ -157,5 +157,6 @@ const Protections = () => (
   <section className="band">
     <div className="heading"><h2>What protects a treasury</h2><p>These are rules of the contract. No website and no administrator can lift them.</p></div>
     <div className="ruled">{PROTECTIONS.map(([Icon, title, text]) => <div key={title} className="cell"><Icon size={26} strokeWidth={1.7} aria-hidden="true" /><h3 className="title">{title}</h3><p>{text}</p></div>)}</div>
+    <div style={{ marginTop: 24 }}><NoAudit /></div>
   </section>
 );

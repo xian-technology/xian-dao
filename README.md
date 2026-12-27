@@ -38,7 +38,8 @@ flowchart LR
 
 ## Status
 
-The contracts have not been audited by an outside party. Some properties are fixed by
+The contracts have not been audited by an outside party, and only a vote of the network's
+validators can fix a mistake in them. The website says so too. Some properties are fixed by
 design or depend on the node:
 
 - The token of a DAO, and whether it votes by token or by seats, cannot change.
