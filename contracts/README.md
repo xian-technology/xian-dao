@@ -44,7 +44,12 @@ keep the rules they started with.
   proposal that has too little support into an approved one by voting against it.
 - **A token DAO needs a fixed minimum of votes.** Without one, the first account to
   lock a token could empty a treasury. New minimums cannot be higher than the votes
-  that exist, so a DAO cannot lock itself out.
+  that exist, so a proposal cannot lock the DAO out.
+- **A quorum nobody can reach locks the treasury for good.** There is no owner who
+  could help. It happens in a token DAO when too few tokens stay locked, until
+  somebody locks enough again, and with seats when too many members lose their keys.
+  Leave a margin, and remove the seat of a member who is gone while the others still
+  reach the quorum.
 - **A late turn extends the vote.** If a vote shortly before the end changes the
   result, voting goes on for a quarter of the voting period, at most a day. It never
   lasts longer than twice the planned time.
