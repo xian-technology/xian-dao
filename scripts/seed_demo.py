@@ -16,7 +16,6 @@ from xian_py import Wallet, Xian
 NAMES = ("ada", "ben", "cleo", "dev", "eli")
 WEIGHTS = {"ada": 42000, "ben": 31000, "cleo": 18500, "dev": 9000, "eli": 4500}
 DAY = 86400
-CHI_MARGIN = 100
 RIVER, TOKEN, COUNCIL, POWER = (
     "con_river_dao",
     "con_river_token",
@@ -50,9 +49,7 @@ class Demo:
 
     def send(self, name, contract, function, /, **kwargs):
         client = self.clients[name]
-        # The first anchor request of a block costs more than one simulated after another.
-        chi = client.estimate_chi(contract, function, kwargs)["estimated"] + CHI_MARGIN
-        result = client.contract(contract).send(function, kwargs=kwargs, chi=chi, wait_for_tx=True)
+        result = client.contract(contract).send(function, kwargs=kwargs, wait_for_tx=True)
         if result.receipt is None or not result.receipt.success:
             message = result.receipt.message if result.receipt else result.message
             raise SystemExit(f"{name} {contract}.{function}: {message}")
