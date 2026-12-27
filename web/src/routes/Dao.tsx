@@ -75,11 +75,11 @@ function Facts({ dao }: { dao: OpenedDao }) {
   // The first holding is always XIAN; a DAO that keeps only its own token shows that one.
   const [native, own] = holdings.data?.items ?? [];
   const main = native?.balance === "0" && own && own.balance !== "0" ? own : native;
-  const others = (holdings.data?.items.filter(({ balance }) => balance !== "0").length ?? 0) - (main && main.balance !== "0" ? 1 : 0);
+  const others = holdings.data?.items.filter((item) => item !== main && item.balance !== "0").length ?? 0;
   const fact = (label: string, value: ReactNode) => <div><dt>{label}</dt><dd>{value ?? "–"}</dd></div>;
   return (
     <dl className="facts">
-      {fact("Treasury", main && <>{headline(main.balance)}<small>{main.symbol}{others > 0 && ` + ${others} ${others === 1 ? "token" : "tokens"}`}</small></>)}
+      {fact("Treasury", main && (main.balance === null ? "unknown" : <>{headline(main.balance)}<small>{main.symbol}{others > 0 && ` + ${others} ${others === 1 ? "token" : "tokens"}`}</small></>))}
       {fact("Open votes", open)}
       {fact("Members", members.items && members.count)}
       {fact("Total votes", <>{headline(dao.totalPower)}{dao.token && <small>{unit}</small>}</>)}
@@ -119,7 +119,7 @@ export function Treasury() {
           {holdings.data.items.map((item) => (
             <tr key={item.contract}>
               <td><b>{item.name}</b><br /><Account address={item.contract} /></td>
-              <td className="right"><Money amount={item.balance} token={item.contract} /></td>
+              <td className="right">{item.balance === null ? <span className="muted">unknown</span> : <Money amount={item.balance} token={item.contract} />}</td>
             </tr>
           ))}
         </tbody>

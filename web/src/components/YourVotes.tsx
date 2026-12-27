@@ -107,6 +107,8 @@ function LockDialog({ dao, token, account, own, unit, onClose }: { dao: Dao; tok
   const balance = useBalance(token, account);
   const wait = useUnlockSeconds(dao.power);
   const amount = amountProblem(text, balance.data) ? null : parseAmount(text);
+  const held = balance.data !== undefined ? `${format(balance.data)} in your wallet`
+    : balance.error ? "The balance in your wallet is unknown" : "Reading your balance…";
 
   async function lock() {
     const done = await run("lock", async () => {
@@ -122,7 +124,7 @@ function LockDialog({ dao, token, account, own, unit, onClose }: { dao: Dao; tok
   return (
     <Dialog title={`Lock ${unit}`} onClose={onClose}>
       <p className="muted">One locked token is one vote. The tokens stay yours: the DAO cannot spend them.</p>
-      <AmountField value={text} onChange={setText} available={balance.data} unit={unit} hint={`${format(balance.data ?? "0")} in your wallet`} />
+      <AmountField value={text} onChange={setText} available={balance.data} unit={unit} hint={held} />
       <ul className="stack small muted" style={{ gap: 6 }}>
         <li>These votes count in proposals made after this, not in votes that are open now.</li>
         {wait.data !== undefined && <li>To get the tokens back you wait {duration(wait.data)}.</li>}

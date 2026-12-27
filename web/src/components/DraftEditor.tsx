@@ -93,14 +93,16 @@ function PaymentFields({ dao, draft, onChange }: EditorProps<"pay">) {
   const items = data?.items.filter(({ balance, contract }) => balance !== "0" || contract === "currency") ?? [];
   const chosen = items.find(({ contract }) => contract === draft.token);
   const amount = parseAmount(draft.amount);
-  const short = chosen && amount && compare(amount, chosen.balance) > 0;
+  const held = chosen?.balance;
+  const hint = held === null ? "The treasury's balance is unknown"
+    : held && amount && compare(amount, held) > 0 ? `The treasury holds only ${format(held)} today.`
+    : held && `${format(held)} in the treasury`;
   return (
     <>
       <AddressField label="Pay to" value={draft.to} onChange={(to) => onChange({ ...draft, to })} />
       <div className="field-grid">
         <TextField label="Amount" inputMode="decimal" placeholder="0" value={draft.amount} onChange={(text) => onChange({ ...draft, amount: text })}
-          problem={amount ? null : "An amount above 0, like 250 or 12.5."}
-          hint={short ? `The treasury holds only ${format(chosen.balance)} today.` : chosen && `${format(chosen.balance)} in the treasury`} />
+          problem={amount ? null : "An amount above 0, like 250 or 12.5."} hint={hint} />
         <Field label="Token">
           {(ids) => (
             <select {...ids} value={draft.token} onChange={(event) => onChange({ ...draft, token: event.target.value })}>

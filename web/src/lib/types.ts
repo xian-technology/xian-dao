@@ -98,5 +98,6 @@ export interface Holding {
   contract: string;
   symbol: string;
   name: string;
-  balance: Amount;
+  /** Null when it could not be read. */
+  balance: Amount | null;
 }

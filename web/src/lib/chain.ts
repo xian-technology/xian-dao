@@ -227,7 +227,7 @@ export async function listHoldings(dao: Dao): Promise<{ complete: boolean; items
   const items = await Promise.all(
     [...contracts].map(async (contract) => ({
       ...(await getToken(contract)),
-      balance: await getBalance(contract, dao.contract)
+      balance: await getBalance(contract, dao.contract).catch(() => null)
     }))
   );
   const known = (item: Holding) => item.contract === NATIVE || item.contract === dao.token;

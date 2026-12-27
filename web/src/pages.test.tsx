@@ -23,7 +23,11 @@ const wallet = vi.hoisted(() => ({
 const node = vi.hoisted(() => ({
   answers: {} as Record<string, unknown>,
   contracts: {} as Record<string, string[]>,
-  wouldFail: null as string | null
+  wouldFail: null as string | null,
+  /** Tokens that the node's index lists for the treasury. */
+  indexed: [] as string[],
+  /** Tokens whose balance the node cannot read. */
+  unreadable: [] as string[]
 }));
 
 vi.mock("@xian-tech/client", async (original) => ({
@@ -39,8 +43,11 @@ vi.mock("@xian-tech/client", async (original) => ({
     async getContractSource(contract: string) { return node.contracts[contract] ? "source" : null; }
     async getChainId() { return "xian-test"; }
     async getTokenMetadata(contract: string) { return contract === "con_token" ? { name: "River", symbol: "RIVER" } : {}; }
-    async getBalance() { return 500; }
-    async getTokenBalances() { return { available: false, items: [] }; }
+    async getBalance(_: string, { contract }: { contract: string }) {
+      if (node.unreadable.includes(contract)) throw new Error("the node is busy");
+      return 500;
+    }
+    async getTokenBalances() { return { available: node.indexed.length > 0, items: node.indexed.map((contract) => ({ contract })) }; }
     async getState(_: string, name: string) { return name === "metadata" ? 1000000 : name === "unlock_seconds" ? 3600 : null; }
     async getNonce() { return 4; }
     async simulate() { return node.wouldFail ? { status: 1, result: node.wouldFail } : { status: 0, result: "None" }; }
@@ -95,6 +102,8 @@ beforeEach(() => {
   wallet.connect.mockReset();
   Object.assign(node, {
     wouldFail: null,
+    indexed: [],
+    unreadable: [],
     contracts: {
       con_club: ["get_dao", "propose", "vote"],
       con_token: ["transfer", "transfer_from", "balance_of", "approve"]
@@ -154,6 +163,37 @@ it("shows what matters about a DAO first", async () => {
   await heading("Fund the linter", 3);
   expect(screen.getByText("Known contract")).toBeTruthy();
   expect(screen.getByText("600", { exact: false })).toBeTruthy();
+});
+
+it("does not know a balance that cannot be read, and still lists the others", async () => {
+  Object.assign(node, { indexed: ["con_odd"], unreadable: ["con_odd"] });
+  open("/dao/con_club/treasury");
+  await screen.findByText("500 XIAN");
+  const amounts = screen.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell")[1]!.textContent);
+  expect(amounts).toEqual(["500 XIAN", "500 RIVER", "unknown"]);
+  expect(screen.getByText("+ 2 tokens", { exact: false })).toBeTruthy();
+});
+
+it("lets a payment be proposed from a balance that is unknown", async () => {
+  Object.assign(node, { indexed: ["con_odd"], unreadable: ["con_odd"] });
+  wallet.account = ALICE;
+  open("/dao/con_club/propose");
+  fireEvent.click(await screen.findByRole("button", { name: "Payment" }));
+  await waitFor(() => expect(screen.getByLabelText<HTMLSelectElement>("Token").options).toHaveLength(3));
+  fireEvent.change(screen.getByLabelText("Token"), { target: { value: "con_odd" } });
+  expect(await screen.findByText("The treasury's balance is unknown")).toBeTruthy();
+});
+
+it("does not call an unknown balance empty before tokens are locked", async () => {
+  node.unreadable = ["con_token"];
+  wallet.account = ALICE;
+  open("/dao/con_club");
+  fireEvent.click(await screen.findByRole("button", { name: "Lock RIVER" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(await within(dialog).findByText("The balance in your wallet is unknown")).toBeTruthy();
+  expect(within(dialog).queryByText("0 in your wallet")).toBeNull();
+  fireEvent.change(within(dialog).getByLabelText(/Amount in RIVER/), { target: { value: "7" } });
+  expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "Lock 7 RIVER" }).disabled).toBe(false);
 });
 
 it("warns about a contract that did not come from the factory", async () => {
