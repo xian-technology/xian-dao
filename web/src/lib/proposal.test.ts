@@ -26,6 +26,18 @@ describe("standing", () => {
     expect(standing(proposal({ votes, approvalPercent: "66" })).hasApproval).toBe(true);
     expect(standing(proposal({ votes, approvalPercent: "67" })).hasApproval).toBe(false);
   });
+  it("uses the full quorum quoted for an odd number of token units", () => {
+    const quorum = "100.000000000000000000000000000001";
+    const votes = { for: "100", against: "0", abstain: "0" };
+    expect(standing(proposal({ votes, quorum })).passing).toBe(false);
+    expect(standing(proposal({ votes: { ...votes, for: quorum }, quorum })).passing).toBe(true);
+  });
+  it("compares fractional votes without rounding the required approval down", () => {
+    const votes = { for: "0.3", against: "0.2", abstain: "0" };
+    const approvalPercent = "60.000000000000000000000000000001";
+    expect(standing(proposal({ votes, approvalPercent })).hasApproval).toBe(false);
+    expect(standing(proposal({ votes, approvalPercent: "60" })).hasApproval).toBe(true);
+  });
 });
 
 describe("statusAt", () => {

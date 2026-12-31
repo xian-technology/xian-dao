@@ -1,4 +1,5 @@
 from datetime import timedelta
+from decimal import Decimal
 
 import pytest
 from conftest import (
@@ -121,6 +122,56 @@ def test_result(chain, token_dao, votes, result):
     token_dao.vote(number, **votes)
     chain.wait(3 * DAY)
     assert token_dao.status(number) == result
+
+
+def test_half_of_an_odd_number_of_token_units_needs_the_extra_unit(chain):
+    lock(chain, ALICE, 100)
+    lock(chain, BOB, Decimal("100.000000000000000000000000000001"))
+    dao = Dao(chain, token="con_token", settings={**RULES, "quorum_percent": 50})
+    number = dao.propose()
+    dao.vote(number, for_=[ALICE])
+    chain.wait(3 * DAY)
+    assert dao.status(number) == "defeated"
+    assert dao.get(number)["quorum"] == Decimal("100.000000000000000000000000000001")
+    number = dao.propose()
+    dao.vote(number, for_=[BOB])
+    chain.wait(3 * DAY)
+    assert dao.status(number) == "approved"
+
+
+@pytest.mark.parametrize("early_close", [True, False])
+def test_approval_is_compared_without_rounding_down_the_threshold(chain, early_close):
+    lock(chain, ALICE, Decimal("0.3"))
+    lock(chain, BOB, Decimal("0.2"))
+    rules = {
+        **RULES,
+        "proposal_votes": 0,
+        "quorum_votes": Decimal("0.1"),
+        "approval_percent": Decimal("60.000000000000000000000000000001"),
+        "early_close": early_close,
+    }
+    dao = Dao(chain, token="con_token", settings=rules)
+    number = dao.propose()
+    dao.vote(number, for_=[ALICE], against=[BOB])
+    chain.wait(3 * DAY)
+    assert dao.status(number) == "defeated"
+    exact = Dao(chain, "con_exact", token="con_token", settings={**rules, "approval_percent": 60})
+    number = exact.propose()
+    exact.vote(number, against=[BOB], for_=[ALICE])
+    chain.wait(3 * DAY)
+    assert exact.status(number) == "approved"
+
+
+def test_large_token_votes_do_not_overflow_before_percentage_division(chain):
+    amount = 10**60
+    chain.client.set_var("con_token", "balances", [ALICE], amount)
+    lock(chain, ALICE, amount)
+    dao = Dao(chain, token="con_token", settings={**RULES, "quorum_percent": 100})
+    number = dao.propose()
+    assert dao.get(number)["quorum"] == amount
+    dao.vote(number, for_=[ALICE])
+    chain.wait(3 * DAY)
+    assert dao.status(number) == "approved"
 
 
 def test_votes_against_do_not_complete_the_quorum(chain, token_dao):

@@ -122,6 +122,8 @@ The website reads these variables when it is built:
 - **The members are the only authority.** Rules, profile and guardian change only through
   an approved proposal. A guardian is optional and can only cancel.
 - **Votes cannot be borrowed.** They count as of the block before the proposal.
+- **Every unit counts.** Quorum and approval thresholds include any fraction of the
+  smallest voting unit. A result just below either threshold cannot pass or end early.
 - **Locked tokens are not in the treasury.** No DAO can touch them.
 - **Words must match the call.** The site describes a call in words only if it knows it
   exactly, and shows every other call as it is.

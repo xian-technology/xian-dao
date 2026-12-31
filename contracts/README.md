@@ -42,6 +42,10 @@ keep the rules they started with.
   and return them, or vote twice by moving tokens.
 - **Votes against do not count towards the quorum.** Otherwise opponents could turn a
   proposal that has too little support into an approved one by voting against it.
+- **A percentage is an exact minimum.** The contract rounds the required votes up
+  only when the percentage leaves a fraction of the smallest token unit (10⁻³⁰).
+  For instance, one of three such units cannot meet a 50% quorum. This applies to
+  early decisions too. Each proposal keeps the quorum recorded at its creation.
 - **A token DAO needs a fixed minimum of votes.** Without one, the first account to
   lock a token could empty a treasury. New minimums cannot be higher than the votes
   that exist, so a proposal cannot lock the DAO out.

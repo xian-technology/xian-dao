@@ -30,6 +30,7 @@ DAO_SOURCE = (
     'MAX_ACTIONS = 10\n'
     'MAX_OPEN_PROPOSALS = 5\n'
     'MAX_PAGE = 50\n'
+    'VOTE_SCALE = 10 ** 30\n'
     "CHOICES = ('for', 'against', 'abstain')\n"
     "SETTINGS = ('voting_seconds', 'delay_seconds', 'quorum_percent', 'quorum_votes', 'approval_percent', 'proposal_votes', 'early_close')\n"
     'profile = Variable()\n'
@@ -159,6 +160,14 @@ DAO_SOURCE = (
     '    still_open.append(proposal_id)\n'
     '    open_proposals[proposer] = still_open\n'
     '\n'
+    'def scaled_units(value):\n'
+    '    whole = int(value)\n'
+    '    return whole * VOTE_SCALE + int((value - whole) * VOTE_SCALE)\n'
+    '\n'
+    'def required_votes(total, percentage):\n'
+    '    units = mul_div_ceil(scaled_units(total), scaled_units(percentage), 100 * VOTE_SCALE)\n'
+    '    return units / VOTE_SCALE\n'
+    '\n'
     '@export(typecheck=True)\n'
     "def propose(title: str, description: str='', calls: list=None) -> int:\n"
     "    require_text(title, 'Title', 120, True)\n"
@@ -176,7 +185,7 @@ DAO_SOURCE = (
     '    proposal_id = proposal_count.get() + 1\n'
     '    track_open_proposal(proposer, proposal_id)\n'
     '    proposal_count.set(proposal_id)\n'
-    "    proposals[proposal_id] = {'proposer': proposer, 'title': title, 'calls': len(calls), 'height': time_checkpoints.request_anchor(), 'created_at': now, 'snapshot': snapshot, 'total_power': total, 'quorum': max(total * current['quorum_percent'] / 100, current['quorum_votes']), 'approval_percent': current['approval_percent'], 'voting_seconds': current['voting_seconds'], 'delay_seconds': current['delay_seconds'], 'early_close': current['early_close']}\n"
+    "    proposals[proposal_id] = {'proposer': proposer, 'title': title, 'calls': len(calls), 'height': time_checkpoints.request_anchor(), 'created_at': now, 'snapshot': snapshot, 'total_power': total, 'quorum': max(required_votes(total, current['quorum_percent']), current['quorum_votes']), 'approval_percent': current['approval_percent'], 'voting_seconds': current['voting_seconds'], 'delay_seconds': current['delay_seconds'], 'early_close': current['early_close']}\n"
     '    descriptions[proposal_id] = description\n'
     '    actions[proposal_id] = calls\n'
     "    ProposedEvent({'proposal_id': proposal_id, 'proposer': proposer, 'title': title})\n"
@@ -208,7 +217,7 @@ DAO_SOURCE = (
     '\n'
     'def is_approved(proposal: dict, votes: dict):\n'
     "    decided = votes['for'] + votes['against']\n"
-    "    return votes['for'] > votes['against'] and votes['for'] * 100 >= proposal['approval_percent'] * decided and (votes['for'] + votes['abstain'] >= proposal['quorum'])\n"
+    "    return votes['for'] > votes['against'] and votes['for'] >= required_votes(decided, proposal['approval_percent']) and (votes['for'] + votes['abstain'] >= proposal['quorum'])\n"
     '\n'
     'def is_certain(proposal: dict, votes: dict):\n'
     "    rest = proposal['total_power'] - votes['for'] - votes['abstain']\n"

@@ -17,6 +17,8 @@ export interface Standing {
 export function standing({ votes, quorum, approvalPercent }: Proposal): Standing {
   const decided = add(votes.for, votes.against);
   const present = add(votes.for, votes.abstain);
+  // Keep the proposal's recorded quorum. Exact cross multiplication gives
+  // the same approval as rounding the required vote up to the nearest 10^-30.
   const hasQuorum = compare(present, quorum) >= 0;
   const hasApproval =
     compare(votes.for, votes.against) > 0 && reachesPercent(votes.for, decided, approvalPercent);

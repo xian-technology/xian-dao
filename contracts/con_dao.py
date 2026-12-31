@@ -15,6 +15,7 @@ EXECUTION_SECONDS = 1209600
 MAX_ACTIONS = 10
 MAX_OPEN_PROPOSALS = 5
 MAX_PAGE = 50
+VOTE_SCALE = 10**30
 CHOICES = ("for", "against", "abstain")
 SETTINGS = (
     "voting_seconds",
@@ -215,6 +216,18 @@ def track_open_proposal(proposer: str, proposal_id: int):
     open_proposals[proposer] = still_open
 
 
+def scaled_units(value):
+    # Scale the integer and fractional parts separately to avoid decimal overflow.
+    whole = int(value)
+    return whole * VOTE_SCALE + int((value - whole) * VOTE_SCALE)
+
+
+def required_votes(total, percentage):
+    # Never discard a fraction of a unit from the minimum voters must reach.
+    units = mul_div_ceil(scaled_units(total), scaled_units(percentage), 100 * VOTE_SCALE)
+    return units / VOTE_SCALE
+
+
 @export(typecheck=True)
 def propose(title: str, description: str = "", calls: list = None) -> int:
     """Open a vote. Without calls, the proposal records a decision and does nothing else."""
@@ -245,7 +258,7 @@ def propose(title: str, description: str = "", calls: list = None) -> int:
         "created_at": now,
         "snapshot": snapshot,
         "total_power": total,
-        "quorum": max(total * current["quorum_percent"] / 100, current["quorum_votes"]),
+        "quorum": max(required_votes(total, current["quorum_percent"]), current["quorum_votes"]),
         "approval_percent": current["approval_percent"],
         "voting_seconds": current["voting_seconds"],
         "delay_seconds": current["delay_seconds"],
@@ -293,7 +306,7 @@ def is_approved(proposal: dict, votes: dict):
     decided = votes["for"] + votes["against"]
     return (
         votes["for"] > votes["against"]
-        and votes["for"] * 100 >= proposal["approval_percent"] * decided
+        and votes["for"] >= required_votes(decided, proposal["approval_percent"])
         # Votes against do not help a proposal over its quorum.
         and votes["for"] + votes["abstain"] >= proposal["quorum"]
     )

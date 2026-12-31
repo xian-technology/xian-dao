@@ -22,7 +22,7 @@
       "name": "con_dao_factory",
       "role": "factory",
       "path": "contracts/con_dao_factory.py",
-      "sha256": "134e86caafb8b7054aa9bbac82b3579a71033ce2551e8c7391989cd8a1a02ca7",
+      "sha256": "44ce661d5b3646c37ab50c80f79bb3aada034d2ccb78aaee7c1ddcf600a2ef80",
       "deploy_order": 20,
       "default_chi": 60000
     }
