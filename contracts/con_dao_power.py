@@ -150,11 +150,13 @@ def lock(token: str, amount: decimal):
     account = ctx.caller
     contract = importlib.import_module(token)
     before = contract.balance_of(address=ctx.this)
+    sender_before = contract.balance_of(address=account)
     contract.transfer_from(amount=amount, to=ctx.this, main_account=account)
     after = contract.balance_of(address=ctx.this)
     owed = held[token] + amount
     # Unsolicited tokens cannot cover the fee on somebody else's deposit.
     assert after - before >= amount and after >= owed, "The full amount did not arrive."
+    assert sender_before - contract.balance_of(address=account) == amount, "Incorrect lock debit."
     held[token] = owed
     change_units(lock_book(token), account, amount)
     LockedEvent({"token": token, "account": account, "amount": amount})
@@ -203,10 +205,18 @@ def withdraw(token: str):
     assert waiting is not None, "Nothing is being unlocked."
     ready = available_at(waiting)
     assert ready is not None and now >= ready, "The unlock period is not over."
+    amount = waiting["amount"]
     withdrawals[token, account] = None
-    held[token] -= waiting["amount"]
-    importlib.import_module(token).transfer(amount=waiting["amount"], to=account)
-    WithdrawnEvent({"token": token, "account": account, "amount": waiting["amount"]})
+    held[token] -= amount
+    # A token may have changed fees while the member waited. Neither this
+    # member nor the remaining depositors should pay for a short withdrawal.
+    contract = importlib.import_module(token)
+    before = contract.balance_of(address=ctx.this)
+    recipient_before = contract.balance_of(address=account)
+    contract.transfer(amount=amount, to=account)
+    assert before - contract.balance_of(address=ctx.this) == amount, "Incorrect withdrawal debit."
+    assert contract.balance_of(address=account) - recipient_before == amount, "Incorrect withdrawal credit."
+    WithdrawnEvent({"token": token, "account": account, "amount": amount})
 
 
 @export(typecheck=True)

@@ -43,7 +43,8 @@ validators can fix a mistake in them. The website says so too. Some properties a
 design or depend on the node:
 
 - The token of a DAO, and whether it votes by token or by seats, cannot change.
-- Tokens that charge a fee on transfer cannot be locked for votes.
+- Tokens that charge a fee on transfer cannot be locked for votes. If a token adds a
+  fee after you lock it, your withdrawal stays pending until you can retry it in full.
 - A node without an index (BDS) cannot list every token a treasury holds. The site says so
   and shows XIAN and the DAO's own token.
 

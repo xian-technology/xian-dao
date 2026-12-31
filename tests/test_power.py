@@ -159,6 +159,63 @@ def halve(address: str):
     assert power(chain, BOB, "lock-" + token) == 0
 
 
+@pytest.fixture
+def fee_token(chain):
+    token = "con_fees"
+    source = (
+        TOKEN.replace(
+            "balances[ctx.caller] -= amount",
+            "balances[ctx.caller] -= amount + fees['sender']",
+        )
+        .replace(
+            "balances[main_account] -= amount",
+            "balances[main_account] -= amount + fees['sender']",
+        )
+        .replace("balances[to] += amount", "balances[to] += amount - fees['recipient']")
+    )
+    source += """
+fees = Hash(default_value=0)
+
+@export
+def charge(side: str, amount: int):
+    fees[side] = amount
+"""
+    chain.deploy(token, source, holders={ALICE: 20, BOB: 20})
+    for account in (ALICE, BOB):
+        chain.call(token, "approve", account, amount=10, to="con_dao_power")
+    return token
+
+
+def test_a_lock_cannot_charge_more_tokens_than_requested(chain, fee_token):
+    chain.call(fee_token, "charge", side="sender", amount=1)
+    with pytest.raises(AssertionError, match="debit"):
+        chain.call("con_dao_power", "lock", token=fee_token, amount=10)
+    assert chain.call(fee_token, "balance_of", address=ALICE) == 20
+    assert power(chain, ALICE, "lock-" + fee_token) == 0
+
+
+@pytest.mark.parametrize("side", ["sender", "recipient"])
+def test_a_withdrawal_fee_cannot_consume_a_lock_or_a_pending_payment(chain, fee_token, side):
+    for account in (ALICE, BOB):
+        chain.call("con_dao_power", "lock", account, token=fee_token, amount=10)
+        chain.call("con_dao_power", "unlock", account, token=fee_token, amount=10)
+    chain.wait()
+    chain.wait(UNLOCK_SECONDS)
+    chain.call(fee_token, "charge", side=side, amount=1)
+
+    with pytest.raises(AssertionError, match="withdrawal"):
+        chain.call("con_dao_power", "withdraw", ALICE, token=fee_token)
+    assert chain.call(fee_token, "balance_of", address=ALICE) == 10
+    assert chain.call(fee_token, "balance_of", address="con_dao_power") == 20
+
+    # Neither member needs to start the wait again once the fee is gone.
+    chain.call(fee_token, "charge", side=side, amount=0)
+    for account in (ALICE, BOB):
+        chain.call("con_dao_power", "withdraw", account, token=fee_token)
+        assert chain.call(fee_token, "balance_of", address=account) == 20
+    assert chain.call(fee_token, "balance_of", address="con_dao_power") == 0
+
+
 def test_delegated_power_follows_later_locks_and_comes_back(chain):
     lock(chain, ALICE, 40)
     lock(chain, BOB, 5)

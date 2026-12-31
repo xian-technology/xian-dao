@@ -14,7 +14,7 @@
       "name": "con_dao_power",
       "role": "voting_power",
       "path": "contracts/con_dao_power.py",
-      "sha256": "e1a97c074b35bb2df33f8bea513a61f1fc9e0e305919753a1ff6a946b09a4877",
+      "sha256": "5933e90dfce27b6fabebc4361ddfa19befcfb9b02c77543588d9dd859fe35f6a",
       "deploy_order": 10,
       "default_chi": 30000
     },

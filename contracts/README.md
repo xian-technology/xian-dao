@@ -62,9 +62,12 @@ keep the rules they started with.
 - **A delegation is a choice, not an amount.** It stays when all tokens are unlocked and
   holds for tokens locked later. It can be changed or taken back at any time.
 - **Locked tokens are not in the treasury.** No DAO can touch them.
-- **Every lock must bring in the full amount.** A transfer sent straight to
-  `con_dao_power` earns no votes and cannot cover a fee on a later deposit.
-  The balance must also cover all locks and pending withdrawals.
+- **Every lock must bring in the full amount and debit the member exactly that much.**
+  A transfer sent straight to `con_dao_power` earns no votes and cannot cover a fee
+  on a later deposit. The balance must also cover all locks and pending withdrawals.
+- **A withdrawal pays the full amount without spending another member's tokens.**
+  If the token charges either side a fee, the payment rolls back. The member can
+  retry as soon as the token allows an exact transfer, without waiting again.
 - **The guardian can only cancel.** It cannot cancel a proposal whose only call
   replaces the guardian, so it cannot keep itself in office. It is optional.
 - **At most five open proposals per account,** so nobody can flood a DAO.
