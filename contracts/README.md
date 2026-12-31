@@ -62,6 +62,9 @@ keep the rules they started with.
 - **A delegation is a choice, not an amount.** It stays when all tokens are unlocked and
   holds for tokens locked later. It can be changed or taken back at any time.
 - **Locked tokens are not in the treasury.** No DAO can touch them.
+- **Every lock must bring in the full amount.** A transfer sent straight to
+  `con_dao_power` earns no votes and cannot cover a fee on a later deposit.
+  The balance must also cover all locks and pending withdrawals.
 - **The guardian can only cancel.** It cannot cancel a proposal whose only call
   replaces the guardian, so it cannot keep itself in office. It is optional.
 - **At most five open proposals per account,** so nobody can flood a DAO.
@@ -96,6 +99,6 @@ only for DAOs made by the factory.
 
 `uv run python scripts/measure_chi.py` prints the cost of every action. At the time of
 writing: creating a DAO about 25,000 chi, a proposal 1,800, a vote 1,550 no matter how
-many have voted, locking 830. Add 250 to a simulated cost: a vote that turns the result
+many have voted, locking 857. Add 250 to a simulated cost: a vote that turns the result
 costs up to 190 more, and the first transaction in a block that asks for the time pays
 for writing it down.

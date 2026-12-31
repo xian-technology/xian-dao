@@ -149,11 +149,13 @@ def lock(token: str, amount: decimal):
     assert amount > 0, "Amount must be positive."
     account = ctx.caller
     contract = importlib.import_module(token)
+    before = contract.balance_of(address=ctx.this)
     contract.transfer_from(amount=amount, to=ctx.this, main_account=account)
+    after = contract.balance_of(address=ctx.this)
     owed = held[token] + amount
+    # Unsolicited tokens cannot cover the fee on somebody else's deposit.
+    assert after - before >= amount and after >= owed, "The full amount did not arrive."
     held[token] = owed
-    # A token that takes a fee on transfers would leave others' deposits uncovered.
-    assert contract.balance_of(address=ctx.this) >= owed, "The full amount did not arrive."
     change_units(lock_book(token), account, amount)
     LockedEvent({"token": token, "account": account, "amount": amount})
 

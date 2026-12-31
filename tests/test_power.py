@@ -1,5 +1,5 @@
 import pytest
-from conftest import ALICE, BOB, CAROL, HOUR, MALLORY, UNLOCK_SECONDS, lock
+from conftest import ALICE, BOB, CAROL, HOUR, MALLORY, TOKEN, UNLOCK_SECONDS, lock
 
 BOOK = "lock-con_token"
 
@@ -108,7 +108,8 @@ def test_nobody_can_unlock_more_than_they_locked(chain):
         chain.call("con_dao_power", "unlock", token="con_token", amount=41)
 
 
-def test_a_token_that_takes_a_fee_is_refused(chain):
+@pytest.mark.parametrize("donation", [0, 1])
+def test_a_token_that_takes_a_fee_is_refused(chain, donation):
     source = """
 balances = Hash(default_value=0)
 
@@ -121,8 +122,41 @@ def transfer_from(amount: decimal, to: str, main_account: str):
     balances[to] += amount - 1
 """
     chain.deploy("con_fee_token", source)
+    if donation:
+        # A previous transfer outside lock must not pay the next depositor's fee.
+        chain.call(
+            "con_fee_token",
+            "transfer_from",
+            BOB,
+            amount=donation + 1,
+            to="con_dao_power",
+            main_account=BOB,
+        )
     with pytest.raises(AssertionError, match="did not arrive"):
         chain.call("con_dao_power", "lock", token="con_fee_token", amount=10)
+    assert power(chain, ALICE, "lock-con_fee_token") == 0
+    assert chain.call("con_fee_token", "balance_of", address="con_dao_power") == donation
+
+
+def test_a_full_deposit_is_refused_when_an_earlier_lock_lacks_backing(chain):
+    source = (
+        TOKEN
+        + """
+@export
+def halve(address: str):
+    balances[address] = balances[address] / 2
+"""
+    )
+    token = "con_rebasing_token"
+    chain.deploy(token, source, holders={ALICE: 10, BOB: 10})
+    for account in (ALICE, BOB):
+        chain.call(token, "approve", account, amount=10, to="con_dao_power")
+    chain.call("con_dao_power", "lock", ALICE, token=token, amount=10)
+    chain.call(token, "halve", address="con_dao_power")
+    with pytest.raises(AssertionError, match="did not arrive"):
+        chain.call("con_dao_power", "lock", BOB, token=token, amount=10)
+    assert chain.call(token, "balance_of", address=BOB) == 10
+    assert power(chain, BOB, "lock-" + token) == 0
 
 
 def test_delegated_power_follows_later_locks_and_comes_back(chain):
